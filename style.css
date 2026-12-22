@@ -54,7 +54,7 @@ body
         font-family: var(--PAGE_FONT);
         font-size: 14px;
         min-height: 100vh;
-        padding: 56px 36px;
+        padding: 68px 36px 48px;
 }
 
 
@@ -63,16 +63,42 @@ body
 /* Outer app container pulled off the page walls with wider horizontal room */
 .app_shell
 {
+        position: relative;
         display: flex;
         flex-direction: column;
         width: 100%;
         max-width: var(--SHELL_MAX_WIDTH);
-        min-height: calc(100vh - 112px);
+        min-height: calc(100vh - 116px);
         margin: 0 auto;
-        padding: 36px 44px;
+        padding: 52px 44px 36px;
         background-color: var(--PAGE_BG);
         border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
         gap: 32px;
+}
+
+
+
+
+/* Top-left display title sitting outside on the container border */
+.brand_header
+{
+        position: absolute;
+        top: 0;
+        left: 28px;
+        transform: translateY(-62%);
+        padding: 0 12px;
+        background-color: var(--PAGE_BG);
+        z-index: 3;
+}
+
+.brand_title
+{
+        font-family: var(--CODE_FONT);
+        font-size: 40px;
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: -0.03em;
+        color: var(--PAGE_TEXT);
 }
 
 
