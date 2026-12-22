@@ -101,7 +101,17 @@
                                         class="data_input_area data_input_layered"
                                         id="data_input_area"
                                         spellcheck="false"
-                                        placeholder="paste custom formatted data here"
+                                        placeholder="@table students
+student_id:INTEGER:PK | full_name:TEXT | class_name:TEXT
+101 | Chan Tai Man | 4A
+102 | Wong Siu Ming | 4A
+103 | Lee Wing Yee | 4B
+
+@table exam_records
+record_id:INTEGER:PK | student_id:INTEGER:FK(students.student_id) | subject:TEXT | score:REAL
+1 | 101 | ICT | 88.5
+2 | 102 | ICT | 74.0
+3 | 103 | ICT | NULL"
                                 ></textarea>
                         </div>
 

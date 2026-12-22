@@ -34,6 +34,20 @@ const AI_INTRO_ID = "ai_intro_text";
 const AI_PROMPT_BOX_ID = "ai_prompt_box";
 const AI_COPY_BTN_ID = "btn_copy_prompt";
 
+const DEFAULT_DATA_PLACEHOLDER = [
+        "@table students",
+        "student_id:INTEGER:PK | full_name:TEXT | class_name:TEXT",
+        "101 | Chan Tai Man | 4A",
+        "102 | Wong Siu Ming | 4A",
+        "103 | Lee Wing Yee | 4B",
+        "",
+        "@table exam_records",
+        "record_id:INTEGER:PK | student_id:INTEGER:FK(students.student_id) | subject:TEXT | score:REAL",
+        "1 | 101 | ICT | 88.5",
+        "2 | 102 | ICT | 74.0",
+        "3 | 103 | ICT | NULL"
+].join("\n");
+
 
 
 
@@ -58,7 +72,7 @@ const I18N = {
                 load_data: "load",
                 reset_data: "reset all",
                 sql_placeholder: "-- write sqlite query here",
-                data_placeholder: "paste custom formatted data here",
+                data_placeholder: DEFAULT_DATA_PLACEHOLDER,
                 waiting_for_load: "waiting for load",
                 ready_col: "status",
                 ready_val: "ready",
@@ -118,7 +132,7 @@ const I18N = {
                 load_data: "載入",
                 reset_data: "全部重設",
                 sql_placeholder: "-- 在此輸入 SQLite 查詢",
-                data_placeholder: "在此貼上自訂格式資料",
+                data_placeholder: DEFAULT_DATA_PLACEHOLDER,
                 waiting_for_load: "等待載入",
                 ready_col: "狀態",
                 ready_val: "就緒",
