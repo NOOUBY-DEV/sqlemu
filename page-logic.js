@@ -16,6 +16,7 @@ const SQL_HIGHLIGHT_CODE_ID = "sql_highlight_code";
 const SQL_HIGHLIGHT_LAYER_ID = "sql_highlight_layer";
 const SQL_LINE_NUMBERS_ID = "sql_line_numbers";
 const SQL_RUN_BTN_ID = "btn_run_sql";
+const SQL_OUTPUT_PANEL_ID = "sql_output_panel";
 const SQL_OUTPUT_TABLE_ID = "sql_output_table";
 const SQL_COPY_MD_BTN_ID = "btn_copy_markdown";
 
@@ -33,6 +34,8 @@ const STORAGE_DATA_KEY = "sqlemu_custom_data_v1";
 const AI_INTRO_ID = "ai_intro_text";
 const AI_PROMPT_BOX_ID = "ai_prompt_box";
 const AI_COPY_BTN_ID = "btn_copy_prompt";
+
+const PREVIEW_MAX_ROWS = 5;
 
 const DEFAULT_DATA_PLACEHOLDER = [
         "@table students",
@@ -191,6 +194,68 @@ let last_sql_columns = ["status"];
 let last_sql_rows = [["ready"]];
 let copy_reset_timer = null;
 let prompt_copy_reset_timer = null;
+let initial_output_panel_max_height = null;
+
+
+
+
+/* Lock SQL output max-height to its initial loaded height so it scrolls instead of growing */
+function capture_initial_output_max_height()
+{
+        const panel = document.getElementById(SQL_OUTPUT_PANEL_ID);
+
+        if (!panel)
+        {
+                return;
+        }
+
+        const measured = Math.round(panel.getBoundingClientRect().height);
+        if (measured > 0)
+        {
+                initial_output_panel_max_height = measured;
+                panel.style.maxHeight = measured + "px";
+        }
+}
+
+
+
+
+/* Cap preview table scroll containers to 5 rows when exceeding 5 records */
+function apply_preview_row_caps(container)
+{
+        const boxes = container.querySelectorAll(".db_table_box");
+
+        for (let i = 0; i < boxes.length; i++)
+        {
+                const box = boxes[i];
+                const scroll_el = box.querySelector(".db_table_scroll");
+                const rows = box.querySelectorAll("tbody tr");
+
+                if (!scroll_el)
+                {
+                        continue;
+                }
+
+                scroll_el.style.maxHeight = "";
+
+                if (rows.length <= PREVIEW_MAX_ROWS)
+                {
+                        continue;
+                }
+
+                const thead = box.querySelector("thead");
+                const thead_height = thead ? thead.getBoundingClientRect().height : 52;
+                let five_rows_height = 0;
+
+                for (let r = 0; r < PREVIEW_MAX_ROWS; r++)
+                {
+                        five_rows_height += rows[r].getBoundingClientRect().height;
+                }
+
+                const vertical_padding = 24;
+                scroll_el.style.maxHeight = Math.ceil(thead_height + five_rows_height + vertical_padding) + "px";
+        }
+}
 
 
 
@@ -314,6 +379,7 @@ async function refresh_database_preview()
                 });
 
                 container.innerHTML = cards.join("\n");
+                apply_preview_row_caps(container);
         }
         catch (err)
         {
@@ -953,6 +1019,7 @@ async function handle_copy_markdown()
 function render_sql_output(columns, rows, is_error, mode_override)
 {
         const table = document.getElementById(SQL_OUTPUT_TABLE_ID);
+        const panel = document.getElementById(SQL_OUTPUT_PANEL_ID);
 
         if (!table)
         {
@@ -1008,6 +1075,12 @@ function render_sql_output(columns, rows, is_error, mode_override)
         table.innerHTML =
                 "<thead><tr>" + thead_cells + "</tr></thead>" +
                 "<tbody>" + tbody_rows + "</tbody>";
+
+        if (panel && initial_output_panel_max_height)
+        {
+                panel.style.maxHeight = initial_output_panel_max_height + "px";
+                panel.scrollTop = 0;
+        }
 }
 
 
@@ -1291,6 +1364,7 @@ async function init_page_logic()
 
 
         apply_language_ui();
+        capture_initial_output_max_height();
 
         /* Seed initial dataset (or persisted custom draft) before any user query runs */
         await handle_load_data();
