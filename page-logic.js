@@ -219,6 +219,7 @@ let last_sql_rows = [["ready"]];
 let copy_reset_timer = null;
 let prompt_copy_reset_timer = null;
 let initial_output_panel_max_height = null;
+let sql_editor_needs_sync = false;
 
 
 
@@ -388,7 +389,7 @@ function capture_initial_output_max_height()
 {
         const panel = document.getElementById(SQL_OUTPUT_PANEL_ID);
 
-        if (!panel)
+        if (!panel || panel.offsetParent === null)
         {
                 return;
         }
@@ -898,7 +899,23 @@ function switch_tab(target_name)
         panel_docs.classList.toggle(ACTIVE_PANEL_CLASS, target_name === "docs");
         panel_ai.classList.toggle(ACTIVE_PANEL_CLASS, target_name === "ai");
 
-        if (target_name === "preview")
+        if (target_name === "code")
+        {
+                const sql_input = document.getElementById(SQL_INPUT_ID);
+                if (sql_input)
+                {
+                        sql_input.disabled = false;
+                        sql_input.readOnly = false;
+                        sync_sql_editor();
+                        sync_gutter_scroll();
+                }
+
+                if (initial_output_panel_max_height === null)
+                {
+                        capture_initial_output_max_height();
+                }
+        }
+        else if (target_name === "preview")
         {
                 refresh_database_preview();
         }
@@ -1051,7 +1068,16 @@ function sync_sql_editor()
 
         sql_line_numbers.textContent = lines.join("\n");
 
+        /* Do not measure/lock inline height or width while the code panel is hidden */
+        if (active_tab_name !== "code" || sql_input.offsetParent === null)
+        {
+                sql_editor_needs_sync = true;
+                sql_input.style.height = "";
+                sql_input.style.width = "";
+                return;
+        }
 
+        sql_editor_needs_sync = false;
         sql_input.style.height = "auto";
         sql_input.style.width = "100%";
 
@@ -1423,10 +1449,14 @@ async function handle_reset_data()
 
         write_saved_custom_data("");
         data_input.value = "";
+        data_input.disabled = false;
+        data_input.readOnly = false;
         sync_data_editor();
 
         if (sql_input)
         {
+                sql_input.disabled = false;
+                sql_input.readOnly = false;
                 sql_input.value = DEFAULT_SQL_QUERY;
                 write_saved_sql_query(DEFAULT_SQL_QUERY);
                 auto_capitalize_sql_keywords(sql_input);
