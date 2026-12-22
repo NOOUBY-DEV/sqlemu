@@ -48,6 +48,9 @@ const DEFAULT_DATA_PLACEHOLDER = [
         "3 | 103 | ICT | NULL"
 ].join("\n");
 
+const SQL_KEYWORD_UPPER_REGEX = /\b(WITH|SELECT|FROM|WHERE|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|DROP|ALTER|ADD|JOIN|INNER|LEFT|RIGHT|CROSS|ON|AS|AND|OR|NOT|IN|IS|NULL|LIKE|BETWEEN|ORDER|BY|ASC|DESC|GROUP|HAVING|LIMIT|OFFSET|DISTINCT|UNION|ALL|CASE|WHEN|THEN|ELSE|END|PRIMARY|KEY|FOREIGN|REFERENCES|INTEGER|TEXT|REAL|BLOB|DEFAULT|UNIQUE|CHECK|EXISTS|AUTOINCREMENT|PRAGMA)\b/gi;
+const SQL_FUNCTION_UPPER_REGEX = /\b(COUNT|SUM|AVG|MIN|MAX|ROUND|LOWER|UPPER|LENGTH|SUBSTR|COALESCE|IFNULL|TYPEOF|ABS)(?=\s*\()/gi;
+
 
 
 
@@ -662,6 +665,66 @@ function highlight_sql(raw_sql)
 
 
 
+/* Uppercase SQLite keywords/functions outside comments and string literals */
+function auto_capitalize_sql_keywords(sql_input)
+{
+        const raw_sql = sql_input.value;
+        const caret_start = sql_input.selectionStart;
+        const caret_end = sql_input.selectionEnd;
+
+        const updated_sql = raw_sql.replace(/(--[^\n]*)|('(?:''|[^'])*')|([A-Za-z_][A-Za-z0-9_]*)/g, function (match, comment, str, word, offset)
+        {
+                if (comment || str)
+                {
+                        return match;
+                }
+
+                const next_char = raw_sql.charAt(offset + word.length);
+                if (next_char === ".")
+                {
+                        return match;
+                }
+
+                if (SQL_KEYWORD_UPPER_REGEX.test(word))
+                {
+                        SQL_KEYWORD_UPPER_REGEX.lastIndex = 0;
+                        return word.toUpperCase();
+                }
+                SQL_KEYWORD_UPPER_REGEX.lastIndex = 0;
+
+                if (next_char === "(" || /\s/.test(next_char))
+                {
+                        const candidate = match + (next_char === "(" ? "(" : "");
+                        if (SQL_FUNCTION_UPPER_REGEX.test(candidate))
+                        {
+                                SQL_FUNCTION_UPPER_REGEX.lastIndex = 0;
+                                return word.toUpperCase();
+                        }
+                        SQL_FUNCTION_UPPER_REGEX.lastIndex = 0;
+                }
+
+                return match;
+        });
+
+        if (updated_sql === raw_sql)
+        {
+                return;
+        }
+
+        const delta = updated_sql.length - raw_sql.length;
+        sql_input.value = updated_sql;
+
+        if (typeof caret_start === "number" && typeof caret_end === "number")
+        {
+                const next_start = Math.max(0, Math.min(updated_sql.length, caret_start + delta));
+                const next_end = Math.max(0, Math.min(updated_sql.length, caret_end + delta));
+                sql_input.setSelectionRange(next_start, next_end);
+        }
+}
+
+
+
+
 /* Refresh line number gutter, highlight overlay, and textarea scroll size */
 function sync_sql_editor()
 {
@@ -1203,7 +1266,11 @@ async function init_page_logic()
 
         if (sql_input)
         {
-                sql_input.addEventListener("input", sync_sql_editor);
+                sql_input.addEventListener("input", function ()
+                {
+                        auto_capitalize_sql_keywords(sql_input);
+                        sync_sql_editor();
+                });
 
                 sql_input.addEventListener("keydown", function (event)
                 {
