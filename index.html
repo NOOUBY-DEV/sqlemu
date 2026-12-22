@@ -19,7 +19,8 @@
                 <nav class="tab_bar" aria-label="workspace_tabs">
                         <div class="tab_group">
                                 <button class="tab_button tab_active" id="tab_code" type="button">code</button>
-                                <button class="tab_button" id="tab_data" type="button">data</button>
+                                <button class="tab_button" id="tab_db" type="button">preview</button>
+                                <button class="tab_button" id="tab_data" type="button">import data</button>
                                 <button class="tab_button" id="tab_docs" type="button">documentation</button>
                                 <button class="tab_button" id="tab_ai" type="button">ai</button>
                         </div>
@@ -79,32 +80,35 @@
 
 
 
-                <!-- Data tab workspace (hidden by default) -->
+                <!-- Database live preview tab workspace -->
+                <section class="tab_panel" id="panel_db">
+                        <div class="db_toolbar">
+                                <button class="load_button" id="btn_refresh_db" type="button">refresh</button>
+                                <span class="db_meta" id="db_preview_meta"></span>
+                        </div>
+
+                        <div class="db_tables_list" id="db_tables_container"></div>
+                </section>
+
+
+
+
+                <!-- Import data tab workspace (hidden by default) -->
                 <section class="tab_panel" id="panel_data">
-                        <textarea
-                                class="data_input_area"
-                                id="data_input_area"
-                                spellcheck="false"
-                                placeholder="paste custom formatted data here"
-                        ># HKDSE ICT mock dataset
-@table students
-student_id:INTEGER:PK | name:TEXT | class_code:TEXT | active:INTEGER
-101 | Chan, Tai Man | 4A | 1
-102 | Lee, Siu Ming | 4A | 1
-103 | Wong, Ka Yan | 4B | 0
+                        <div class="data_editor_shell">
+                                <pre class="data_default_layer" id="data_default_layer" aria-hidden="true"></pre>
+                                <textarea
+                                        class="data_input_area data_input_layered"
+                                        id="data_input_area"
+                                        spellcheck="false"
+                                        placeholder="paste custom formatted data here"
+                                ></textarea>
+                        </div>
 
-@table subjects
-subj_code:TEXT:PK | title:TEXT:UNIQUE | level:TEXT
-ICT | Information and Communication Technology | Elective
-M2 | Mathematics Extended Part Module 2 | Elective
-
-@table marks
-mark_id:INTEGER:PK | student_id:INTEGER:FK(students.student_id) | subj_code:TEXT:FK(subjects.subj_code) | score:REAL
-1 | 101 | ICT | 88.5
-2 | 101 | M2 | 91.0
-3 | 102 | ICT | NULL</textarea>
-
-                        <button class="load_button" id="btn_load_data" type="button">load</button>
+                        <div class="data_action_row">
+                                <button class="load_button" id="btn_load_data" type="button">load</button>
+                                <button class="load_button" id="btn_reset_data" type="button">reset all</button>
+                        </div>
 
                         <!-- Parser status and syntax error box matching data input width -->
                         <pre class="data_output_box" id="data_output_box" aria-live="polite">waiting for load</pre>

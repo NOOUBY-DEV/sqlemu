@@ -1,10 +1,12 @@
-/* Shared DOM element IDs */
+/* Shared DOM element IDs and storage keys */
 const TAB_CODE_ID = "tab_code";
+const TAB_DB_ID = "tab_db";
 const TAB_DATA_ID = "tab_data";
 const TAB_DOCS_ID = "tab_docs";
 const TAB_AI_ID = "tab_ai";
 const LANG_TOGGLE_BTN_ID = "btn_toggle_lang";
 const PANEL_CODE_ID = "panel_code";
+const PANEL_DB_ID = "panel_db";
 const PANEL_DATA_ID = "panel_data";
 const PANEL_DOCS_ID = "panel_docs";
 const PANEL_AI_ID = "panel_ai";
@@ -17,9 +19,16 @@ const SQL_RUN_BTN_ID = "btn_run_sql";
 const SQL_OUTPUT_TABLE_ID = "sql_output_table";
 const SQL_COPY_MD_BTN_ID = "btn_copy_markdown";
 
+const DB_REFRESH_BTN_ID = "btn_refresh_db";
+const DB_META_ID = "db_preview_meta";
+const DB_TABLES_CONTAINER_ID = "db_tables_container";
+
+const DATA_DEFAULT_LAYER_ID = "data_default_layer";
 const DATA_INPUT_ID = "data_input_area";
 const DATA_LOAD_BTN_ID = "btn_load_data";
+const DATA_RESET_BTN_ID = "btn_reset_data";
 const DATA_OUTPUT_BOX_ID = "data_output_box";
+const STORAGE_DATA_KEY = "sqlemu_custom_data_v1";
 
 const AI_INTRO_ID = "ai_intro_text";
 const AI_PROMPT_BOX_ID = "ai_prompt_box";
@@ -34,17 +43,20 @@ const I18N = {
                 page_title: "sql_simulator",
                 workspace_aria: "workspace_tabs",
                 tab_code: "code",
-                tab_data: "data",
+                tab_db: "preview",
+                tab_data: "import data",
                 tab_docs: "documentation",
                 tab_ai: "ai",
                 lang_toggle: "切換至中文",
                 run_sql: "run",
+                refresh_db: "refresh",
                 copy_markdown: "copy as markdown",
                 copied_markdown: "copied markdown",
                 copy_failed: "copy failed",
                 copy_prompt: "copy prompt",
                 copied_prompt: "copied prompt",
                 load_data: "load",
+                reset_data: "reset all",
                 sql_placeholder: "-- write sqlite query here",
                 data_placeholder: "paste custom formatted data here",
                 waiting_for_load: "waiting for load",
@@ -52,11 +64,20 @@ const I18N = {
                 ready_val: "ready",
                 ok_zero_sets: "ok (0 result sets)",
                 error_col: "error",
+                no_tables_preview: "no tables in database",
+                db_meta_summary: function (table_count, row_count)
+                {
+                        return table_count + " table(s), " + row_count + " row(s)";
+                },
+                row_count_label: function (row_count)
+                {
+                        return row_count + " row(s)";
+                },
                 ai_intro: "paste this prompt into ai if you want practice questions and output checks.",
                 ai_prompt: [
                         "You are helping me practice SQLite for HKDSE ICT using a custom SQL simulator.",
                         "",
-                        "1. Custom data format (for the data tab):",
+                        "1. Custom data format (for the import data tab):",
                         "- Comments start with #.",
                         "- Tables start with @table <name>.",
                         "- Next line defines columns separated by | using name:TYPE and optional modifiers.",
@@ -75,23 +96,27 @@ const I18N = {
                 {
                         return "loaded " + table_count + " table(s), " + row_count + " row(s)";
                 },
+                reset_summary: "reset to default dataset",
                 syntax_error_prefix: "syntax error:\n"
         },
         "zh-Hant": {
                 page_title: "SQL 模擬器",
                 workspace_aria: "工作區分頁",
                 tab_code: "程式碼",
-                tab_data: "資料",
+                tab_db: "預覽",
+                tab_data: "匯入資料",
                 tab_docs: "說明文件",
                 tab_ai: "AI",
                 lang_toggle: "Switch to English",
                 run_sql: "執行",
+                refresh_db: "重新整理",
                 copy_markdown: "複製為 Markdown",
                 copied_markdown: "已複製 Markdown",
                 copy_failed: "複製失敗",
                 copy_prompt: "複製提示詞",
                 copied_prompt: "已複製提示詞",
                 load_data: "載入",
+                reset_data: "全部重設",
                 sql_placeholder: "-- 在此輸入 SQLite 查詢",
                 data_placeholder: "在此貼上自訂格式資料",
                 waiting_for_load: "等待載入",
@@ -99,11 +124,20 @@ const I18N = {
                 ready_val: "就緒",
                 ok_zero_sets: "完成（0 個結果集）",
                 error_col: "錯誤",
+                no_tables_preview: "資料庫中沒有資料表",
+                db_meta_summary: function (table_count, row_count)
+                {
+                        return table_count + " 個資料表、" + row_count + " 列資料";
+                },
+                row_count_label: function (row_count)
+                {
+                        return row_count + " 列";
+                },
                 ai_intro: "如果你想用 AI 出題並檢查指令輸出，請把這段提示詞貼給 AI。",
                 ai_prompt: [
                         "我正在用自訂 SQL 模擬器練習 HKDSE ICT 的 SQLite，請幫我出題並檢查輸出。",
                         "",
-                        "1. 自訂資料格式（資料分頁）：",
+                        "1. 自訂資料格式（匯入資料分頁）：",
                         "- # 開頭是註解。",
                         "- 每個資料表用 @table <名稱> 開頭。",
                         "- 下一行用 | 分隔欄位，格式為 名稱:TYPE，可加修飾詞。",
@@ -122,6 +156,7 @@ const I18N = {
                 {
                         return "已載入 " + table_count + " 個資料表、" + row_count + " 列資料";
                 },
+                reset_summary: "已重設為預設資料集",
                 syntax_error_prefix: "語法錯誤：\n"
         }
 };
@@ -129,8 +164,9 @@ const I18N = {
 
 
 
-/* Active UI language and latest rendered result state */
+/* Active UI language, active tab, and latest rendered result state */
 let current_lang = "en";
+let active_tab_name = "code";
 let last_output_mode = "ready";
 let last_summary_counts = null;
 let last_error_message = "";
@@ -151,6 +187,190 @@ function t()
 
 
 
+/* Classify a SQLite runtime value + declared column type for coloring */
+function classify_cell_type(val, decl_type)
+{
+        if (val === null || val === undefined)
+        {
+                return { cls: "val_null", text: "NULL" };
+        }
+
+        if (val instanceof Uint8Array || ArrayBuffer.isView(val))
+        {
+                const bytes = Array.from(val);
+                const hex = bytes.map(function (b)
+                {
+                        return b.toString(16).padStart(2, "0").toUpperCase();
+                }).join("");
+                return { cls: "val_blob", text: "0x" + hex };
+        }
+
+        const upper_type = String(decl_type || "").toUpperCase();
+
+        if (upper_type.indexOf("BLOB") !== -1)
+        {
+                return { cls: "val_blob", text: String(val) };
+        }
+
+        if (typeof val === "number")
+        {
+                if (upper_type.indexOf("REAL") !== -1 || upper_type.indexOf("NUMERIC") !== -1 || !Number.isInteger(val))
+                {
+                        return { cls: "val_real", text: String(val) };
+                }
+
+                return { cls: "val_integer", text: String(val) };
+        }
+
+        return { cls: "val_text", text: String(val) };
+}
+
+
+
+
+/* Render live table boxes for the preview tab */
+async function refresh_database_preview()
+{
+        const container = document.getElementById(DB_TABLES_CONTAINER_ID);
+        const meta_el = document.getElementById(DB_META_ID);
+        const dict = t();
+
+        if (!container)
+        {
+                return;
+        }
+
+        try
+        {
+                const snapshots = await snapshot_database_tables();
+                let total_rows = 0;
+
+                for (let i = 0; i < snapshots.length; i++)
+                {
+                        total_rows += snapshots[i].rows.length;
+                }
+
+                if (meta_el)
+                {
+                        meta_el.textContent = dict.db_meta_summary(snapshots.length, total_rows);
+                }
+
+                if (snapshots.length === 0)
+                {
+                        container.innerHTML = '<div class="output_panel"><table class="output_grid"><tbody><tr><td class="val_null">' + escape_html(dict.no_tables_preview) + "</td></tr></tbody></table></div>";
+                        return;
+                }
+
+                const cards = snapshots.map(function (tbl)
+                {
+                        const th_html = tbl.columns.map(function (col)
+                        {
+                                const dtype = tbl.col_types[col] ? " (" + escape_html(tbl.col_types[col]) + ")" : "";
+                                return "<th>" + escape_html(col) + dtype + "</th>";
+                        }).join("");
+
+                        const rows_html = tbl.rows.map(function (row)
+                        {
+                                const tds = tbl.columns.map(function (col, idx)
+                                {
+                                        const info = classify_cell_type(row[idx], tbl.col_types[col]);
+                                        return '<td class="' + info.cls + '">' + escape_html(info.text) + "</td>";
+                                }).join("");
+
+                                return "<tr>" + tds + "</tr>";
+                        }).join("");
+
+                        return [
+                                '<article class="db_table_box">',
+                                '        <div class="db_table_titlebar">',
+                                '                <span>' + escape_html(tbl.name) + "</span>",
+                                '                <span class="db_table_count">' + escape_html(dict.row_count_label(tbl.rows.length)) + "</span>",
+                                "        </div>",
+                                '        <div class="db_table_scroll">',
+                                '                <table class="output_grid">',
+                                "                        <thead><tr>" + th_html + "</tr></thead>",
+                                "                        <tbody>" + rows_html + "</tbody>",
+                                "                </table>",
+                                "        </div>",
+                                "</article>"
+                        ].join("\n");
+                });
+
+                container.innerHTML = cards.join("\n");
+        }
+        catch (err)
+        {
+                const msg = err && err.message ? err.message : String(err);
+                container.innerHTML = '<div class="output_panel"><table class="output_grid"><tbody><tr><td class="status_error">' + escape_html(msg) + "</td></tr></tbody></table></div>";
+        }
+}
+
+
+
+
+/* Keep dimmed default dataset visible only when textarea is empty */
+function sync_data_editor()
+{
+        const data_input = document.getElementById(DATA_INPUT_ID);
+        const default_layer = document.getElementById(DATA_DEFAULT_LAYER_ID);
+
+        if (!data_input || !default_layer)
+        {
+                return;
+        }
+
+        if (typeof DEFAULT_CUSTOM_DATA === "string")
+        {
+                default_layer.textContent = DEFAULT_CUSTOM_DATA;
+        }
+
+        default_layer.scrollTop = data_input.scrollTop;
+        default_layer.scrollLeft = data_input.scrollLeft;
+        default_layer.style.visibility = data_input.value.trim() === "" ? "visible" : "hidden";
+}
+
+
+
+
+/* Read saved custom dataset draft from localStorage if available */
+function read_saved_custom_data()
+{
+        try
+        {
+                return localStorage.getItem(STORAGE_DATA_KEY) || "";
+        }
+        catch (_)
+        {
+                return "";
+        }
+}
+
+
+
+
+/* Persist or clear custom dataset draft in localStorage */
+function write_saved_custom_data(value)
+{
+        try
+        {
+                if (value.trim() === "")
+                {
+                        localStorage.removeItem(STORAGE_DATA_KEY);
+                }
+                else
+                {
+                        localStorage.setItem(STORAGE_DATA_KEY, value);
+                }
+        }
+        catch (_)
+        {
+                /* Ignore storage quota/privacy errors */
+        }
+}
+
+
+
+
 /* Apply active language to static controls, placeholders, and dynamic boxes */
 function apply_language_ui()
 {
@@ -161,12 +381,16 @@ function apply_language_ui()
 
         const tab_bar = document.querySelector(".tab_bar");
         const tab_code = document.getElementById(TAB_CODE_ID);
+        const tab_db = document.getElementById(TAB_DB_ID);
         const tab_data = document.getElementById(TAB_DATA_ID);
+        const tab_docs = document.getElementById(TAB_DOCS_ID);
         const tab_ai = document.getElementById(TAB_AI_ID);
         const btn_lang = document.getElementById(LANG_TOGGLE_BTN_ID);
         const btn_run = document.getElementById(SQL_RUN_BTN_ID);
+        const btn_refresh = document.getElementById(DB_REFRESH_BTN_ID);
         const btn_copy = document.getElementById(SQL_COPY_MD_BTN_ID);
         const btn_load = document.getElementById(DATA_LOAD_BTN_ID);
+        const btn_reset = document.getElementById(DATA_RESET_BTN_ID);
         const sql_input = document.getElementById(SQL_INPUT_ID);
         const data_input = document.getElementById(DATA_INPUT_ID);
         const data_output = document.getElementById(DATA_OUTPUT_BOX_ID);
@@ -185,9 +409,19 @@ function apply_language_ui()
                 tab_code.textContent = dict.tab_code;
         }
 
+        if (tab_db)
+        {
+                tab_db.textContent = dict.tab_db;
+        }
+
         if (tab_data)
         {
                 tab_data.textContent = dict.tab_data;
+        }
+
+        if (tab_docs)
+        {
+                tab_docs.textContent = dict.tab_docs;
         }
 
         if (tab_ai)
@@ -210,6 +444,11 @@ function apply_language_ui()
                 btn_run.textContent = dict.run_sql;
         }
 
+        if (btn_refresh)
+        {
+                btn_refresh.textContent = dict.refresh_db;
+        }
+
         if (btn_copy && !copy_reset_timer)
         {
                 btn_copy.textContent = dict.copy_markdown;
@@ -218,6 +457,11 @@ function apply_language_ui()
         if (btn_load)
         {
                 btn_load.textContent = dict.load_data;
+        }
+
+        if (btn_reset)
+        {
+                btn_reset.textContent = dict.reset_data;
         }
 
         if (sql_input)
@@ -258,6 +502,13 @@ function apply_language_ui()
                                 last_summary_counts.row_count
                         );
                 }
+                else if (last_output_mode === "reset" && last_summary_counts)
+                {
+                        data_output.textContent = dict.reset_summary + " (" + dict.loaded_summary(
+                                last_summary_counts.table_count,
+                                last_summary_counts.row_count
+                        ) + ")";
+                }
                 else if (last_output_mode === "data_error")
                 {
                         data_output.textContent = dict.syntax_error_prefix + last_error_message;
@@ -275,6 +526,11 @@ function apply_language_ui()
         else if (last_output_mode === "sql_error")
         {
                 render_sql_output([dict.error_col], [[last_error_message]], true, "sql_error");
+        }
+
+        if (active_tab_name === "preview")
+        {
+                refresh_database_preview();
         }
 }
 
@@ -298,30 +554,41 @@ function switch_tab(target_name)
         const ACTIVE_PANEL_CLASS = "panel_active";
 
         const tab_code = document.getElementById(TAB_CODE_ID);
+        const tab_db = document.getElementById(TAB_DB_ID);
         const tab_data = document.getElementById(TAB_DATA_ID);
         const tab_docs = document.getElementById(TAB_DOCS_ID);
         const tab_ai = document.getElementById(TAB_AI_ID);
         const panel_code = document.getElementById(PANEL_CODE_ID);
+        const panel_db = document.getElementById(PANEL_DB_ID);
         const panel_data = document.getElementById(PANEL_DATA_ID);
         const panel_docs = document.getElementById(PANEL_DOCS_ID);
         const panel_ai = document.getElementById(PANEL_AI_ID);
 
 
-        if (!tab_code || !tab_data || !tab_docs || !tab_ai || !panel_code || !panel_data || !panel_docs || !panel_ai)
+        if (!tab_code || !tab_db || !tab_data || !tab_docs || !tab_ai || !panel_code || !panel_db || !panel_data || !panel_docs || !panel_ai)
         {
                 return;
         }
 
 
+        active_tab_name = target_name;
+
         tab_code.classList.toggle(ACTIVE_TAB_CLASS, target_name === "code");
+        tab_db.classList.toggle(ACTIVE_TAB_CLASS, target_name === "preview");
         tab_data.classList.toggle(ACTIVE_TAB_CLASS, target_name === "data");
         tab_docs.classList.toggle(ACTIVE_TAB_CLASS, target_name === "docs");
         tab_ai.classList.toggle(ACTIVE_TAB_CLASS, target_name === "ai");
 
         panel_code.classList.toggle(ACTIVE_PANEL_CLASS, target_name === "code");
+        panel_db.classList.toggle(ACTIVE_PANEL_CLASS, target_name === "preview");
         panel_data.classList.toggle(ACTIVE_PANEL_CLASS, target_name === "data");
         panel_docs.classList.toggle(ACTIVE_PANEL_CLASS, target_name === "docs");
         panel_ai.classList.toggle(ACTIVE_PANEL_CLASS, target_name === "ai");
+
+        if (target_name === "preview")
+        {
+                refresh_database_preview();
+        }
 }
 
 
@@ -641,9 +908,20 @@ function render_sql_output(columns, rows, is_error, mode_override)
         {
                 const cells = row.map(function (val)
                 {
-                        const text = val === null ? "NULL" : String(val);
-                        const cls = is_error ? ' class="status_error"' : "";
-                        return "<td" + cls + ">" + escape_html(text) + "</td>";
+                        if (is_error)
+                        {
+                                const text = val === null || val === undefined ? "NULL" : String(val);
+                                return '<td class="status_error">' + escape_html(text) + "</td>";
+                        }
+
+                        if (mode_override === "ready" || mode_override === "zero_sets")
+                        {
+                                const text = val === null || val === undefined ? "NULL" : String(val);
+                                return "<td>" + escape_html(text) + "</td>";
+                        }
+
+                        const info = classify_cell_type(val, "");
+                        return '<td class="' + info.cls + '">' + escape_html(info.text) + "</td>";
                 }).join("");
 
                 return "<tr>" + cells + "</tr>";
@@ -726,6 +1004,11 @@ async function handle_load_data()
                 };
                 data_output.classList.add("status_ok");
                 data_output.textContent = dict.loaded_summary(summary.table_count, summary.row_count);
+
+                if (active_tab_name === "preview")
+                {
+                        refresh_database_preview();
+                }
         }
         catch (err)
         {
@@ -740,18 +1023,69 @@ async function handle_load_data()
 
 
 
-/* Attach tab, language, docs, ai, editor, and action listeners */
+/* Reset custom data input, saved draft, and SQLite DB back to DEFAULT_CUSTOM_DATA */
+async function handle_reset_data()
+{
+        const data_input = document.getElementById(DATA_INPUT_ID);
+        const data_output = document.getElementById(DATA_OUTPUT_BOX_ID);
+        const dict = t();
+
+        if (!data_input || !data_output)
+        {
+                return;
+        }
+
+        write_saved_custom_data("");
+        data_input.value = "";
+        sync_data_editor();
+
+        data_output.classList.remove("status_ok", "status_error");
+
+        try
+        {
+                const summary = await seed_default_data();
+                last_output_mode = "reset";
+                last_summary_counts = {
+                        table_count: summary.table_count,
+                        row_count: summary.row_count
+                };
+                data_output.classList.add("status_ok");
+                data_output.textContent = dict.reset_summary + " (" + dict.loaded_summary(summary.table_count, summary.row_count) + ")";
+
+                if (active_tab_name === "preview")
+                {
+                        refresh_database_preview();
+                }
+        }
+        catch (err)
+        {
+                const msg = err && err.message ? err.message : String(err);
+                last_output_mode = "data_error";
+                last_error_message = msg;
+                data_output.classList.add("status_error");
+                data_output.textContent = dict.syntax_error_prefix + msg;
+        }
+}
+
+
+
+
+/* Attach tab, language, preview, docs, ai, editor, and action listeners */
 async function init_page_logic()
 {
         const tab_code = document.getElementById(TAB_CODE_ID);
+        const tab_db = document.getElementById(TAB_DB_ID);
         const tab_data = document.getElementById(TAB_DATA_ID);
         const tab_docs = document.getElementById(TAB_DOCS_ID);
         const tab_ai = document.getElementById(TAB_AI_ID);
         const btn_lang = document.getElementById(LANG_TOGGLE_BTN_ID);
         const sql_input = document.getElementById(SQL_INPUT_ID);
         const btn_run = document.getElementById(SQL_RUN_BTN_ID);
+        const btn_refresh = document.getElementById(DB_REFRESH_BTN_ID);
         const btn_copy_md = document.getElementById(SQL_COPY_MD_BTN_ID);
+        const data_input = document.getElementById(DATA_INPUT_ID);
         const btn_load = document.getElementById(DATA_LOAD_BTN_ID);
+        const btn_reset = document.getElementById(DATA_RESET_BTN_ID);
         const btn_copy_prompt = document.getElementById(AI_COPY_BTN_ID);
 
 
@@ -760,6 +1094,14 @@ async function init_page_logic()
                 tab_code.addEventListener("click", function ()
                 {
                         switch_tab("code");
+                });
+        }
+
+        if (tab_db)
+        {
+                tab_db.addEventListener("click", function ()
+                {
+                        switch_tab("preview");
                 });
         }
 
@@ -797,14 +1139,42 @@ async function init_page_logic()
                 btn_run.addEventListener("click", handle_run_sql);
         }
 
+        if (btn_refresh)
+        {
+                btn_refresh.addEventListener("click", refresh_database_preview);
+        }
+
         if (btn_copy_md)
         {
                 btn_copy_md.addEventListener("click", handle_copy_markdown);
         }
 
+        if (data_input)
+        {
+                const saved_data = read_saved_custom_data();
+                if (saved_data)
+                {
+                        data_input.value = saved_data;
+                }
+
+                data_input.addEventListener("input", function ()
+                {
+                        write_saved_custom_data(data_input.value);
+                        sync_data_editor();
+                });
+
+                data_input.addEventListener("scroll", sync_data_editor);
+                sync_data_editor();
+        }
+
         if (btn_load)
         {
                 btn_load.addEventListener("click", handle_load_data);
+        }
+
+        if (btn_reset)
+        {
+                btn_reset.addEventListener("click", handle_reset_data);
         }
 
         if (btn_copy_prompt)
@@ -841,7 +1211,7 @@ async function init_page_logic()
 
         apply_language_ui();
 
-        /* Seed initial dataset before any user query runs */
+        /* Seed initial dataset (or persisted custom draft) before any user query runs */
         await handle_load_data();
 }
 

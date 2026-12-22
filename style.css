@@ -3,6 +3,7 @@
 {
         --PAGE_BG: #efe6c8;
         --PAGE_SURFACE: #f6efd7;
+        --DB_TITLEBAR_BG: #faf5e4;
         --PAGE_TEXT: #333029;
         --BORDER_COLOR: #26241f;
         --BORDER_WIDTH: 1px;
@@ -15,6 +16,13 @@
         --SQL_HEADER_BG: #353a42;
         --SQL_ERROR_TEXT: #f28b82;
         --SQL_OK_TEXT: #c3dc9b;
+
+        /* Datatype colors tuned for dark SQLite grid readability */
+        --VAL_INTEGER: #6cb6ff;
+        --VAL_REAL: #c3dc9b;
+        --VAL_TEXT: #e0a388;
+        --VAL_BLOB: #ebd799;
+        --VAL_NULL: #98a0ab;
 
         /* VS Code Dark+ syntax tokens tuned for lighter slate-charcoal */
         --TOK_KEYWORD: #6cb6ff;
@@ -127,7 +135,7 @@ body
         color: var(--PAGE_TEXT);
         font-family: var(--PAGE_FONT);
         font-size: 14px;
-        padding: 14px 36px;
+        padding: 14px 30px;
         border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
         cursor: pointer;
 }
@@ -387,7 +395,137 @@ body
 
 
 
-/* Data tab layout: tall wide textbox + load button + full-width syntax output */
+/* Database live preview tab */
+.db_toolbar
+{
+        display: flex;
+        align-items: center;
+        gap: 20px;
+}
+
+.db_meta
+{
+        font-family: var(--CODE_FONT);
+        color: var(--PAGE_TEXT);
+}
+
+.db_tables_list
+{
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+}
+
+.db_table_box
+{
+        display: flex;
+        flex-direction: column;
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+        background-color: var(--SQL_BG);
+}
+
+.db_table_titlebar
+{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 20px;
+        background-color: var(--DB_TITLEBAR_BG);
+        color: var(--PAGE_TEXT);
+        border-bottom: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+        font-family: var(--CODE_FONT);
+        font-size: 14px;
+        font-weight: 700;
+}
+
+.db_table_count
+{
+        font-weight: 400;
+}
+
+.db_table_scroll
+{
+        padding: 12px;
+        overflow: auto;
+}
+
+.val_integer
+{
+        color: var(--VAL_INTEGER);
+}
+
+.val_real
+{
+        color: var(--VAL_REAL);
+}
+
+.val_text
+{
+        color: var(--VAL_TEXT);
+}
+
+.val_blob
+{
+        color: var(--VAL_BLOB);
+}
+
+.val_null
+{
+        color: var(--VAL_NULL);
+        font-style: italic;
+}
+
+
+
+
+/* Import data tab layout: layered default/custom textbox + action row + full-width syntax output */
+.data_editor_shell
+{
+        position: relative;
+        flex: 1;
+        width: 100%;
+        min-height: 420px;
+        background-color: var(--PAGE_SURFACE);
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+        overflow: hidden;
+}
+
+.data_default_layer,
+.data_input_layered
+{
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        padding: 24px 28px;
+        font-family: var(--CODE_FONT);
+        font-size: var(--FONT_SIZE_CODE);
+        line-height: var(--LINE_HEIGHT);
+        white-space: pre;
+        tab-size: 8;
+}
+
+.data_default_layer
+{
+        color: var(--PAGE_TEXT);
+        opacity: 0.38;
+        pointer-events: none;
+        overflow: hidden;
+        z-index: 1;
+}
+
+.data_input_layered
+{
+        background: transparent;
+        color: var(--PAGE_TEXT);
+        border: none;
+        outline: none;
+        resize: none;
+        overflow: auto;
+        z-index: 2;
+}
+
 .data_input_area
 {
         flex: 1;
@@ -404,6 +542,13 @@ body
         resize: vertical;
         white-space: pre;
         overflow: auto;
+}
+
+.data_action_row
+{
+        display: flex;
+        align-items: center;
+        gap: 16px;
 }
 
 .load_button

@@ -1,252 +1,261 @@
-/* Standalone documentation content and renderer for the docs tab */
-const DOC_PANEL_ID = "panel_docs";
-const DOC_TAB_ID = "tab_docs";
-const DOC_SELECTOR_ID = "doc_section_select";
-const DOC_CONTENT_ID = "doc_section_content";
-
-
-
-
-/* Bilingual documentation sections with fake UI previews */
+/* Documentation tab content (en / zh-Hant) with fake UI previews */
 const DOC_SECTIONS = {
-        en: {
-                tab_label: "documentation",
-                selector_label: "section",
-                options: [
-                        { value: "code_tab", label: "how to use code tab" },
-                        { value: "data_tab", label: "how to use data tab" },
-                        { value: "custom_format", label: "custom data format" }
-                ],
-                sections: {
-                        code_tab: {
-                                title: "how to use the code tab",
-                                steps: [
-                                        "type your sql command in the dark box on the left.",
-                                        "click run (or press ctrl + enter / cmd + enter).",
-                                        "read the table below. click copy as markdown to copy it."
-                                ],
-                                note: "you can use with, group by, as, max, avg, and joins.",
-                                preview_kind: "code",
-                                preview_button: "run",
-                                preview_box: "SELECT student_id, AVG(score) AS avg_score\nFROM exam_records\nGROUP BY student_id;",
-                                preview_copy: "copy as markdown"
-                        },
-                        data_tab: {
-                                title: "how to use the data tab",
-                                steps: [
-                                        "paste your tables into the big yellow box.",
-                                        "click load to parse the text and build the database.",
-                                        "check the dark status box at the bottom for errors."
-                                ],
-                                note: "if the box is empty, loading brings back the default 2-table data.",
-                                preview_kind: "data",
-                                preview_button: "load",
-                                preview_box: "loaded 2 table(s), 8 row(s)",
-                                preview_copy: ""
-                        },
-                        custom_format: {
-                                title: "custom data format",
-                                steps: [
-                                        "start each table with @table <name>.",
-                                        "next line: column definitions joined by | using col:TYPE and optional modifiers.",
-                                        "supported types: INTEGER, TEXT, REAL, NUMERIC, BLOB.",
-                                        "supported modifiers: PK, UNIQUE, FK(table.column).",
-                                        "put rows below using | between values. use NULL or leave blank for null."
-                                ],
-                                note: "lines starting with # are comments. BLOB values use even hex bytes.",
-                                preview_kind: "format",
-                                preview_button: "load",
-                                preview_box: "@table students\nid:INTEGER:PK | name:TEXT | tag:BLOB\n101 | Chan, Tai Man | 89504E47",
-                                preview_copy: ""
-                        }
+        en: [
+                {
+                        id: "overview",
+                        title: "Overview & Tabs",
+                        steps: [
+                                "code: write and execute SQLite queries against the in-memory database, then copy the result grid as an aligned Markdown table.",
+                                "preview: live-inspect all non-system tables in separate boxes with rice-cream titlebars, row counts, datatype-colored cells, a refresh button, and automatic refresh whenever you switch to the tab.",
+                                "import data: paste custom @table datasets over a dimmed default-dataset preview, load them with syntax/type/FK validation, persist drafts in localStorage, or click reset all to return to the default dataset.",
+                                "documentation: browse guides and mock UI previews in English or Traditional Chinese.",
+                                "ai: copy a structured prompt for generating practice questions and checking Markdown outputs."
+                        ],
+                        note: "Use the top-right language toggle to switch labels, statuses, and documentation between English and Traditional Chinese.",
+                        preview_mode: "tabs"
+                },
+                {
+                        id: "preview_tab",
+                        title: "Live Preview Tab",
+                        steps: [
+                                "Switch to preview to trigger an automatic snapshot of every table, its declared column types, and its current rows.",
+                                "Each table renders in its own box with a #faf5e4 rice-cream titlebar (lighter than --PAGE_BG) showing the table name and row count.",
+                                "Cells are colorized by SQLite value and declared type: INTEGER (blue), REAL/NUMERIC (green), TEXT (peach), BLOB hex (gold), and NULL (muted italic).",
+                                "Click refresh after running INSERT, UPDATE, DELETE, or DDL statements in code to re-read the database on demand."
+                        ],
+                        note: "Switching languages while preview is active also refreshes the rendered table metadata and counts.",
+                        preview_mode: "preview"
+                },
+                {
+                        id: "import_data",
+                        title: "Import Data & Reset All",
+                        steps: [
+                                "Leave the editor empty to view the dimmed default dataset underneath; typing or pasting replaces it at full contrast and saves a draft to localStorage.",
+                                "Start each table with @table <name>, followed by a pipe-separated schema line (name:TYPE with optional PK, UNIQUE, or FK(table.column)).",
+                                "Supported types are INTEGER, TEXT, REAL, NUMERIC, and BLOB (even hex bytes, with or without 0x).",
+                                "Click load to validate and rebuild the database (an empty editor loads the default dataset), or click reset all to clear the saved draft and restore the default dataset."
+                        ],
+                        note: "All three validation passes—schema/modifiers, row types and FK targets, and SQLite constraint binding—must pass before tables are replaced.",
+                        preview_mode: "data"
+                },
+                {
+                        id: "code_markdown",
+                        title: "Code Editor & Markdown Copy",
+                        steps: [
+                                "Press Ctrl+Enter (or Cmd+Enter) or click run to execute the active SQLite query.",
+                                "Multi-statement scripts display the final result set; statements with no rows return a status confirmation.",
+                                "Click copy as markdown to copy the latest grid as a padded pipe table for notes or AI checks."
+                        ],
+                        note: "Pipe characters inside cell values are escaped as \\| and NULL values are preserved as NULL.",
+                        preview_mode: "code"
                 }
+        ],
+        "zh-Hant": [
+                {
+                        id: "overview",
+                        title: "總覽與分頁",
+                        steps: [
+                                "程式碼：針對記憶體中的 SQLite 資料庫撰寫並執行查詢，再將結果表格複製為對齊的 Markdown。",
+                                "預覽：以獨立卡片即時檢視所有非系統資料表，配備淺米色標題列、列數、依資料型別上色的儲存格、重新整理按鈕，並在每次切換至此分頁時自動更新。",
+                                "匯入資料：在變淡的預設資料集底層貼上自訂 @table 資料、執行語法／型別／外鍵檢查並載入、透過 localStorage 保留草稿，或按全部重設還原預設資料集。",
+                                "說明文件：切換中英文查閱操作步驟與介面預覽。",
+                                "AI：複製結構化提示詞，方便請 AI 出題並檢查 Markdown 輸出。"
+                        ],
+                        note: "右上角語言切換鈕會同步更新分頁名稱、狀態訊息與說明文件。",
+                        preview_mode: "tabs"
+                },
+                {
+                        id: "preview_tab",
+                        title: "即時預覽分頁",
+                        steps: [
+                                "切換至預覽會自動擷取目前所有資料表、宣告欄位型別與最新資料列。",
+                                "每張資料表各有獨立外框與 #faf5e4 標題列（比背景更淺、更柔和），顯示表名與列數。",
+                                "儲存格會依型別上色：INTEGER（藍）、REAL／NUMERIC（綠）、TEXT（暖橘）、BLOB 十六進位（金）、NULL（淡灰斜體）。",
+                                "在程式碼分頁執行 INSERT、UPDATE、DELETE 或 DDL 後，可按重新整理手動再次讀取。"
+                        ],
+                        note: "停留在預覽分頁時切換語言，也會同步更新資料表摘要與列數顯示。",
+                        preview_mode: "preview"
+                },
+                {
+                        id: "import_data",
+                        title: "匯入資料與全部重設",
+                        steps: [
+                                "編輯區留空時會顯示變淡的預設資料集；輸入或貼上後會以正常對比顯示，並自動存入 localStorage。",
+                                "以 @table <名稱> 開頭，下一行用 | 分隔欄位（名稱:TYPE，可加 PK、UNIQUE 或 FK(資料表.欄位)）。",
+                                "支援型別為 INTEGER、TEXT、REAL、NUMERIC 與 BLOB（偶數位數十六進位，可加 0x 前綴）。",
+                                "按載入會驗證並重建資料庫（留空則載入預設資料集）；按全部重設會清除已存草稿並還原預設資料集。"
+                        ],
+                        note: "結構與修飾詞、資料列型別與外鍵目標、以及 SQLite 約束綁定三關皆通過後，才會替換資料表。",
+                        preview_mode: "data"
+                },
+                {
+                        id: "code_markdown",
+                        title: "程式碼編輯器與複製 Markdown",
+                        steps: [
+                                "按 Ctrl+Enter（或 Cmd+Enter）或點擊執行即可跑 SQLite 查詢。",
+                                "多敘述腳本會顯示最後一個結果集；無回傳列的敘述會顯示完成狀態。",
+                                "按複製為 Markdown 可將最新表格轉成對齊的管線表格，方便貼到筆記或請 AI 批改。"
+                        ],
+                        note: "儲存格內的 | 會跳脫為 \\|，空值則維持為 NULL。",
+                        preview_mode: "code"
+                }
+        ]
+};
+
+const DOC_UI_LABELS = {
+        en: {
+                selector: "section",
+                steps_heading: "steps",
+                preview_heading: "ui preview",
+                tabs: ["code", "preview", "import data", "documentation", "ai"],
+                sql_sample: "SELECT student_id, score FROM exam_records WHERE score IS NOT NULL;",
+                run_btn: "run",
+                refresh_btn: "refresh",
+                preview_titlebar: "students",
+                preview_rows: "3 row(s)",
+                data_sample: "@table students\nstudent_id:INTEGER:PK | full_name:TEXT",
+                load_btn: "load",
+                reset_btn: "reset all",
+                status_ok: "loaded 2 table(s), 8 row(s)",
+                copy_btn: "copy as markdown"
         },
         "zh-Hant": {
-                tab_label: "說明文件",
-                selector_label: "章節",
-                options: [
-                        { value: "code_tab", label: "如何使用程式碼分頁" },
-                        { value: "data_tab", label: "如何使用資料分頁" },
-                        { value: "custom_format", label: "自訂資料格式說明" }
-                ],
-                sections: {
-                        code_tab: {
-                                title: "如何使用程式碼分頁",
-                                steps: [
-                                        "在左側深色輸入框寫入 SQL 指令。",
-                                        "按「執行」（或按 Ctrl + Enter / Cmd + Enter）。",
-                                        "查看下方結果表格，需要時按「複製為 Markdown」。"
-                                ],
-                                note: "支援 WITH、GROUP BY、AS、MAX、AVG 與 JOIN。",
-                                preview_kind: "code",
-                                preview_button: "執行",
-                                preview_box: "SELECT student_id, AVG(score) AS avg_score\nFROM exam_records\nGROUP BY student_id;",
-                                preview_copy: "複製為 Markdown"
-                        },
-                        data_tab: {
-                                title: "如何使用資料分頁",
-                                steps: [
-                                        "把資料表貼進上方黃色大輸入框。",
-                                        "按「載入」解析文字並建立資料庫。",
-                                        "看最下方深色狀態框，確認有沒有錯誤。"
-                                ],
-                                note: "如果輸入框是空的，按載入會放回預設的 2 個資料表。",
-                                preview_kind: "data",
-                                preview_button: "載入",
-                                preview_box: "已載入 2 個資料表、8 列資料",
-                                preview_copy: ""
-                        },
-                        custom_format: {
-                                title: "自訂資料格式說明",
-                                steps: [
-                                        "每個資料表用 @table <名稱> 開頭。",
-                                        "下一行用 | 分隔欄位定義，格式為 欄位:TYPE，可加修飾詞。",
-                                        "支援的型別：INTEGER、TEXT、REAL、NUMERIC、BLOB。",
-                                        "支援的修飾詞：PK、UNIQUE、FK(資料表.欄位)。",
-                                        "下方每一列用 | 分隔數值，空白或 NULL 代表空值。"
-                                ],
-                                note: "# 開頭是註解；BLOB 請填偶數位數的十六進位位元組。",
-                                preview_kind: "format",
-                                preview_button: "載入",
-                                preview_box: "@table students\nid:INTEGER:PK | name:TEXT | tag:BLOB\n101 | Chan, Tai Man | 89504E47",
-                                preview_copy: ""
-                        }
-                }
+                selector: "章節",
+                steps_heading: "操作步驟",
+                preview_heading: "介面預覽",
+                tabs: ["程式碼", "預覽", "匯入資料", "說明文件", "AI"],
+                sql_sample: "SELECT student_id, score FROM exam_records WHERE score IS NOT NULL;",
+                run_btn: "執行",
+                refresh_btn: "重新整理",
+                preview_titlebar: "students",
+                preview_rows: "3 列",
+                data_sample: "@table students\nstudent_id:INTEGER:PK | full_name:TEXT",
+                load_btn: "載入",
+                reset_btn: "全部重設",
+                status_ok: "已載入 2 個資料表、8 列資料",
+                copy_btn: "複製為 Markdown"
         }
 };
 
+let active_doc_section_id = "overview";
 
-
-
-/* Active documentation section key */
-let active_doc_section = "code_tab";
-
-
-
-
-/* Escape plain text for safe HTML rendering inside docs */
-function doc_escape_html(raw_text)
+function get_doc_sections(lang)
 {
-        return String(raw_text)
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;");
+        return DOC_SECTIONS[lang] || DOC_SECTIONS.en;
 }
 
-
-
-
-/* Build fake UI preview markup for a documentation section */
-function build_doc_preview(sec)
+function build_doc_preview_html(mode, lang)
 {
-        if (sec.preview_kind === "code")
+        const ui = DOC_UI_LABELS[lang] || DOC_UI_LABELS.en;
+
+        if (mode === "preview")
         {
                 return [
                         '<div class="doc_preview_shell">',
-                        '        <div class="doc_fake_row">',
-                        '                <div class="doc_fake_box doc_fake_sql">' + doc_escape_html(sec.preview_box) + "</div>",
-                        '                <span class="doc_fake_btn" aria-hidden="true">' + doc_escape_html(sec.preview_button) + "</span>",
-                        "        </div>",
-                        '        <div class="doc_fake_grid_wrap">',
-                        '                <table class="output_grid doc_fake_grid">',
-                        "                        <thead><tr><th>student_id</th><th>avg_score</th></tr></thead>",
-                        "                        <tbody><tr><td>101</td><td>89.75</td></tr></tbody>",
-                        "                </table>",
-                        "        </div>",
-                        '        <span class="doc_fake_btn doc_fake_full" aria-hidden="true">' + doc_escape_html(sec.preview_copy) + "</span>",
+                        '        <div class="db_toolbar"><span class="doc_fake_btn doc_fake_load">' + ui.refresh_btn + "</span></div>",
+                        '        <article class="db_table_box">',
+                        '                <div class="db_table_titlebar"><span>' + ui.preview_titlebar + '</span><span class="db_table_count">' + ui.preview_rows + "</span></div>",
+                        '                <div class="db_table_scroll"><table class="output_grid"><thead><tr><th>student_id (INTEGER)</th><th>score (REAL)</th></tr></thead><tbody><tr><td class="val_integer">101</td><td class="val_real">88.5</td></tr><tr><td class="val_integer">102</td><td class="val_null">NULL</td></tr></tbody></table></div>',
+                        "        </article>",
                         "</div>"
                 ].join("\n");
         }
 
-        if (sec.preview_kind === "data")
+        if (mode === "data")
         {
                 return [
                         '<div class="doc_preview_shell">',
-                        '        <div class="doc_fake_box doc_fake_paper">@table students\nid:INTEGER:PK | name:TEXT\n101 | Chan, Tai Man</div>',
-                        '        <span class="doc_fake_btn doc_fake_load" aria-hidden="true">' + doc_escape_html(sec.preview_button) + "</span>",
-                        '        <div class="doc_fake_box doc_fake_sql status_ok">' + doc_escape_html(sec.preview_box) + "</div>",
+                        '        <div class="doc_fake_box doc_fake_paper">' + ui.data_sample + "</div>",
+                        '        <div class="doc_fake_row"><span class="doc_fake_btn doc_fake_load">' + ui.load_btn + '</span><span class="doc_fake_btn doc_fake_load">' + ui.reset_btn + "</span></div>",
+                        '        <div class="doc_fake_box doc_fake_sql status_ok">' + ui.status_ok + "</div>",
                         "</div>"
                 ].join("\n");
         }
+
+        if (mode === "code")
+        {
+                return [
+                        '<div class="doc_preview_shell">',
+                        '        <div class="doc_fake_row"><div class="doc_fake_box doc_fake_sql">' + ui.sql_sample + '</div><span class="doc_fake_btn">' + ui.run_btn + "</span></div>",
+                        '        <div class="doc_fake_grid_wrap"><table class="output_grid"><thead><tr><th>student_id</th><th>score</th></tr></thead><tbody><tr><td>101</td><td>88.5</td></tr></tbody></table></div>',
+                        '        <span class="doc_fake_btn doc_fake_full">' + ui.copy_btn + "</span>",
+                        "</div>"
+                ].join("\n");
+        }
+
+        const tab_pills = ui.tabs.map(function (label, idx)
+        {
+                const cls = idx === 1 ? "tab_button tab_active" : "tab_button";
+                return '<span class="' + cls + '">' + label + "</span>";
+        }).join("");
 
         return [
                 '<div class="doc_preview_shell">',
-                '        <div class="doc_fake_box doc_fake_paper">' + doc_escape_html(sec.preview_box) + "</div>",
+                '        <div class="tab_group">' + tab_pills + "</div>",
                 "</div>"
         ].join("\n");
 }
 
-
-
-
-/* Render the documentation tab controls and selected section */
-function render_documentation_tab(lang_code)
+function render_documentation_tab(lang)
 {
-        const bundle = DOC_SECTIONS[lang_code] || DOC_SECTIONS.en;
-        const tab_btn = document.getElementById(DOC_TAB_ID);
+        const select_el = document.getElementById("doc_section_select");
         const label_el = document.getElementById("doc_selector_label");
-        const select_el = document.getElementById(DOC_SELECTOR_ID);
-        const content_el = document.getElementById(DOC_CONTENT_ID);
+        const content_el = document.getElementById("doc_section_content");
+        const sections = get_doc_sections(lang);
+        const ui = DOC_UI_LABELS[lang] || DOC_UI_LABELS.en;
 
-
-        if (tab_btn)
+        if (!select_el || !content_el)
         {
-                tab_btn.textContent = bundle.tab_label;
+                return;
         }
 
         if (label_el)
         {
-                label_el.textContent = bundle.selector_label;
+                label_el.textContent = ui.selector;
         }
 
-        if (select_el)
+        select_el.innerHTML = sections.map(function (sec)
         {
-                select_el.innerHTML = bundle.options.map(function (opt)
-                {
-                        const selected = opt.value === active_doc_section ? " selected" : "";
-                        return '<option value="' + opt.value + '"' + selected + ">" + doc_escape_html(opt.label) + "</option>";
-                }).join("");
-        }
-
-        if (!content_el)
-        {
-                return;
-        }
-
-
-        const sec = bundle.sections[active_doc_section] || bundle.sections.code_tab;
-        const steps_html = sec.steps.map(function (step)
-        {
-                return "<li>" + doc_escape_html(step) + "</li>";
+                const selected = sec.id === active_doc_section_id ? " selected" : "";
+                return '<option value="' + sec.id + '"' + selected + ">" + sec.title + "</option>";
         }).join("");
 
+        let current_sec = sections[0];
+        for (let i = 0; i < sections.length; i++)
+        {
+                if (sections[i].id === active_doc_section_id)
+                {
+                        current_sec = sections[i];
+                        break;
+                }
+        }
+
+        const steps_html = current_sec.steps.map(function (step)
+        {
+                return "<li>" + step + "</li>";
+        }).join("");
 
         content_el.innerHTML = [
-                '<h2 class="doc_heading">' + doc_escape_html(sec.title) + "</h2>",
+                '<h2 class="doc_heading">' + current_sec.title + "</h2>",
                 '<ol class="doc_steps">' + steps_html + "</ol>",
-                '<p class="doc_note">' + doc_escape_html(sec.note) + "</p>",
-                build_doc_preview(sec)
+                '<p class="doc_note">' + current_sec.note + "</p>",
+                '<h3 class="doc_heading">' + ui.preview_heading + "</h3>",
+                build_doc_preview_html(current_sec.preview_mode, lang)
         ].join("\n");
 }
 
-
-
-
-/* Bind selector change event once */
 function init_documentation_tab()
 {
-        const select_el = document.getElementById(DOC_SELECTOR_ID);
+        const select_el = document.getElementById("doc_section_select");
 
-        if (!select_el || select_el.dataset.docBound === "1")
+        if (!select_el)
         {
                 return;
         }
 
-        select_el.dataset.docBound = "1";
-        select_el.addEventListener("change", function (event)
+        select_el.addEventListener("change", function ()
         {
-                active_doc_section = event.target.value;
-                const lang = document.documentElement.lang === "zh-Hant" ? "zh-Hant" : "en";
-                render_documentation_tab(lang);
+                active_doc_section_id = select_el.value;
+                render_documentation_tab(typeof current_lang === "string" ? current_lang : "en");
         });
 }

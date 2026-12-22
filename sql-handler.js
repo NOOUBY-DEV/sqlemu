@@ -80,6 +80,70 @@ async function seed_default_data()
 
 
 
+/* Escape single quotes for SQLite string literals in PRAGMA/master queries */
+function escape_sql_string(raw_name)
+{
+        return String(raw_name).replace(/'/g, "''");
+}
+
+
+
+
+/* Read all user tables, column declared types, and current rows from SQLite */
+async function snapshot_database_tables()
+{
+        const db = await init_sql_engine();
+        const master = db.exec(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name ASC;"
+        );
+
+        if (!master || master.length === 0)
+        {
+                return [];
+        }
+
+        const table_names = master[0].values.map(function (row)
+        {
+                return String(row[0]);
+        });
+        const snapshots = [];
+
+        for (let i = 0; i < table_names.length; i++)
+        {
+                const tbl_name = table_names[i];
+                const pragma_rows = db.exec("PRAGMA table_info('" + escape_sql_string(tbl_name) + "');");
+                const col_types = {};
+                const columns = [];
+
+                if (pragma_rows && pragma_rows.length > 0)
+                {
+                        for (let c = 0; c < pragma_rows[0].values.length; c++)
+                        {
+                                const info = pragma_rows[0].values[c];
+                                const col_name = String(info[1]);
+                                const col_type = String(info[2] || "").toUpperCase();
+                                columns.push(col_name);
+                                col_types[col_name] = col_type;
+                        }
+                }
+
+                const data_res = db.exec("SELECT * FROM " + tbl_name + ";");
+                const rows = data_res && data_res.length > 0 ? data_res[0].values : [];
+
+                snapshots.push({
+                        name: tbl_name,
+                        columns: columns.length > 0 ? columns : (data_res && data_res[0] ? data_res[0].columns : []),
+                        col_types: col_types,
+                        rows: rows
+                });
+        }
+
+        return snapshots;
+}
+
+
+
+
 /* Big parser: validate custom format, catch syntax/type/FK errors, and load SQLite */
 async function parse_and_load_custom_data(raw_text)
 {
