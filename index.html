@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>sql_simulator</title>
+        <link rel="stylesheet" href="style.css">
+</head>
+<body>
+        <!-- Main page wrapper -->
+        <div class="app_shell">
+
+                <!-- Top tab selector + right-aligned language toggle -->
+                <nav class="tab_bar" aria-label="workspace_tabs">
+                        <div class="tab_group">
+                                <button class="tab_button tab_active" id="tab_code" type="button">code</button>
+                                <button class="tab_button" id="tab_data" type="button">data</button>
+                                <button class="tab_button" id="tab_docs" type="button">documentation</button>
+                                <button class="tab_button" id="tab_ai" type="button">ai</button>
+                        </div>
+
+                        <button class="lang_button" id="btn_toggle_lang" type="button">切換至中文</button>
+                </nav>
+
+
+
+
+                <!-- Code tab workspace (default visible) -->
+                <section class="tab_panel panel_active" id="panel_code">
+
+                        <!-- Top row: SQL editor on left + run button on right -->
+                        <div class="code_top_row">
+                                <!-- Scrollable SQL editor with line numbers and highlight overlay -->
+                                <div class="sql_editor_shell" id="sql_editor_shell">
+                                        <div class="line_number_gutter" id="sql_line_numbers" aria-hidden="true">1</div>
+
+                                        <div class="sql_editor_viewport">
+                                                <pre class="sql_highlight_layer" id="sql_highlight_layer" aria-hidden="true"><code class="sql_highlight_code" id="sql_highlight_code"><span class="tok_keyword">SELECT</span> * <span class="tok_keyword">FROM</span> students;</code></pre>
+                                                <textarea
+                                                        class="sql_input_area"
+                                                        id="sql_input_area"
+                                                        spellcheck="false"
+                                                        autocomplete="off"
+                                                        autocapitalize="off"
+                                                        wrap="off"
+                                                        placeholder="-- write sqlite query here"
+                                                >SELECT * FROM students;</textarea>
+                                        </div>
+                                </div>
+
+                                <button class="run_button" id="btn_run_sql" type="button">run</button>
+                        </div>
+
+
+                        <!-- Bottom row: tall SQL output grid matching combined width -->
+                        <div class="output_panel" id="sql_output_panel">
+                                <table class="output_grid" id="sql_output_table">
+                                        <thead>
+                                                <tr>
+                                                        <th>status</th>
+                                                </tr>
+                                        </thead>
+                                        <tbody>
+                                                <tr>
+                                                        <td>ready</td>
+                                                </tr>
+                                        </tbody>
+                                </table>
+                        </div>
+
+                        <button class="copy_button" id="btn_copy_markdown" type="button">copy as markdown</button>
+                </section>
+
+
+
+
+                <!-- Data tab workspace (hidden by default) -->
+                <section class="tab_panel" id="panel_data">
+                        <textarea
+                                class="data_input_area"
+                                id="data_input_area"
+                                spellcheck="false"
+                                placeholder="paste custom formatted data here"
+                        ># HKDSE ICT mock dataset
+@table students
+student_id:INTEGER:PK | name:TEXT | class_code:TEXT | active:INTEGER
+101 | Chan, Tai Man | 4A | 1
+102 | Lee, Siu Ming | 4A | 1
+103 | Wong, Ka Yan | 4B | 0
+
+@table subjects
+subj_code:TEXT:PK | title:TEXT:UNIQUE | level:TEXT
+ICT | Information and Communication Technology | Elective
+M2 | Mathematics Extended Part Module 2 | Elective
+
+@table marks
+mark_id:INTEGER:PK | student_id:INTEGER:FK(students.student_id) | subj_code:TEXT:FK(subjects.subj_code) | score:REAL
+1 | 101 | ICT | 88.5
+2 | 101 | M2 | 91.0
+3 | 102 | ICT | NULL</textarea>
+
+                        <button class="load_button" id="btn_load_data" type="button">load</button>
+
+                        <!-- Parser status and syntax error box matching data input width -->
+                        <pre class="data_output_box" id="data_output_box" aria-live="polite">waiting for load</pre>
+                </section>
+
+
+
+
+                <!-- Documentation tab workspace (content rendered by documentation.js) -->
+                <section class="tab_panel" id="panel_docs">
+                        <div class="doc_toolbar">
+                                <label class="doc_label" id="doc_selector_label" for="doc_section_select">section</label>
+                                <select class="doc_select" id="doc_section_select"></select>
+                        </div>
+
+                        <div class="doc_content" id="doc_section_content"></div>
+                </section>
+
+
+
+
+                <!-- AI tab workspace -->
+                <section class="tab_panel" id="panel_ai">
+                        <p class="ai_intro" id="ai_intro_text">paste this prompt into ai if you want practice questions and output checks.</p>
+
+                        <textarea
+                                class="data_input_area ai_prompt_box"
+                                id="ai_prompt_box"
+                                readonly
+                                spellcheck="false"
+                        ></textarea>
+
+                        <button class="copy_button" id="btn_copy_prompt" type="button">copy prompt</button>
+                </section>
+
+        </div>
+
+
+
+
+        <!-- Single-file sql.js WASM bundle, docs renderer, SQL engine handler, and page UI logic -->
+        <script src="sql.js"></script>
+        <script src="documentation.js"></script>
+        <script src="sql-handler.js"></script>
+        <script src="page-logic.js"></script>
+</body>
+</html>

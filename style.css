@@ -1,0 +1,568 @@
+/* Global palette and font constants (easy to swap themes later) */
+:root
+{
+        --PAGE_BG: #efe6c8;
+        --PAGE_SURFACE: #f6efd7;
+        --PAGE_TEXT: #333029;
+        --BORDER_COLOR: #26241f;
+        --BORDER_WIDTH: 1px;
+
+        --SQL_BG: #2c3036;
+        --SQL_GUTTER_BG: #282c32;
+        --SQL_GUTTER_TEXT: #98a0ab;
+        --SQL_TEXT: #e2e5e9;
+        --SQL_GRID_LINE: #434952;
+        --SQL_HEADER_BG: #353a42;
+        --SQL_ERROR_TEXT: #f28b82;
+        --SQL_OK_TEXT: #c3dc9b;
+
+        /* VS Code Dark+ syntax tokens tuned for lighter slate-charcoal */
+        --TOK_KEYWORD: #6cb6ff;
+        --TOK_STRING: #e0a388;
+        --TOK_NUMBER: #c3dc9b;
+        --TOK_COMMENT: #7fb069;
+        --TOK_OPERATOR: #e2e5e9;
+        --TOK_FUNCTION: #ebd799;
+
+        --PAGE_FONT: "Liberation Mono", "DejaVu Sans Mono", "Noto Sans Mono", monospace;
+        --CODE_FONT: "JetBrains Mono", "DejaVu Sans Mono", "Liberation Mono", monospace;
+
+        --SHELL_MAX_WIDTH: 1680px;
+        --EDITOR_HEIGHT: 176px;
+        --LINE_HEIGHT: 1.7;
+        --FONT_SIZE_CODE: 14px;
+}
+
+
+
+
+/* Base reset with sharp corners and no blur */
+*
+{
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        border-radius: 0;
+        backdrop-filter: none;
+        filter: none;
+}
+
+body
+{
+        background-color: var(--PAGE_BG);
+        color: var(--PAGE_TEXT);
+        font-family: var(--PAGE_FONT);
+        font-size: 14px;
+        min-height: 100vh;
+        padding: 56px 36px;
+}
+
+
+
+
+/* Outer app container pulled off the page walls with wider horizontal room */
+.app_shell
+{
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: var(--SHELL_MAX_WIDTH);
+        min-height: calc(100vh - 112px);
+        margin: 0 auto;
+        padding: 36px 44px;
+        background-color: var(--PAGE_BG);
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+        gap: 32px;
+}
+
+
+
+
+/* Top tab selector bar with right-aligned language switch */
+.tab_bar
+{
+        display: flex;
+        align-items: stretch;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 12px;
+        border-bottom: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+}
+
+.tab_group
+{
+        display: flex;
+        gap: 0;
+}
+
+.tab_button
+{
+        background-color: var(--PAGE_BG);
+        color: var(--PAGE_TEXT);
+        font-family: var(--PAGE_FONT);
+        font-size: 14px;
+        padding: 14px 36px;
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+        cursor: pointer;
+}
+
+.tab_button + .tab_button
+{
+        border-left: none;
+}
+
+.tab_active
+{
+        background-color: var(--PAGE_SURFACE);
+        font-weight: 700;
+}
+
+.lang_button
+{
+        margin-left: auto;
+        background-color: var(--PAGE_SURFACE);
+        color: var(--PAGE_TEXT);
+        font-family: var(--PAGE_FONT);
+        font-size: 14px;
+        font-weight: 700;
+        padding: 14px 28px;
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+        cursor: pointer;
+        white-space: nowrap;
+}
+
+.lang_button:hover
+{
+        background-color: var(--PAGE_TEXT);
+        color: var(--PAGE_SURFACE);
+}
+
+
+
+
+/* Tab panels */
+.tab_panel
+{
+        display: none;
+        flex-direction: column;
+        flex: 1;
+        gap: 32px;
+}
+
+.panel_active
+{
+        display: flex;
+}
+
+
+
+
+/* Code tab top row: SQL editor on left + run button on right */
+.code_top_row
+{
+        display: flex;
+        align-items: stretch;
+        width: 100%;
+        height: var(--EDITOR_HEIGHT);
+        gap: 20px;
+}
+
+.run_button
+{
+        width: 136px;
+        flex-shrink: 0;
+        background-color: var(--PAGE_SURFACE);
+        color: var(--PAGE_TEXT);
+        font-family: var(--PAGE_FONT);
+        font-size: 14px;
+        font-weight: 700;
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+        cursor: pointer;
+}
+
+.run_button:hover
+{
+        background-color: var(--PAGE_TEXT);
+        color: var(--PAGE_SURFACE);
+}
+
+
+
+
+/* SQL editor wrapper with gutter and layered highlight */
+.sql_editor_shell
+{
+        display: flex;
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        background-color: var(--SQL_BG);
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+        overflow: hidden;
+}
+
+.line_number_gutter
+{
+        width: 60px;
+        flex-shrink: 0;
+        padding: 18px 14px;
+        background-color: var(--SQL_GUTTER_BG);
+        color: var(--SQL_GUTTER_TEXT);
+        font-family: var(--CODE_FONT);
+        font-size: var(--FONT_SIZE_CODE);
+        line-height: var(--LINE_HEIGHT);
+        text-align: right;
+        border-right: var(--BORDER_WIDTH) solid var(--SQL_GRID_LINE);
+        user-select: none;
+        white-space: pre;
+        overflow: hidden;
+}
+
+.sql_editor_viewport
+{
+        position: relative;
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        overflow: auto;
+}
+
+.sql_highlight_layer,
+.sql_input_area
+{
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        min-height: 100%;
+        padding: 18px 24px;
+        font-family: var(--CODE_FONT);
+        font-size: var(--FONT_SIZE_CODE);
+        line-height: var(--LINE_HEIGHT);
+        white-space: pre;
+        border: none;
+        outline: none;
+        tab-size: 8;
+}
+
+.sql_highlight_layer
+{
+        color: var(--SQL_TEXT);
+        pointer-events: none;
+        z-index: 1;
+}
+
+.sql_input_area
+{
+        background: transparent;
+        color: transparent;
+        caret-color: var(--SQL_TEXT);
+        resize: none;
+        overflow: hidden;
+        z-index: 2;
+}
+
+
+
+
+/* Syntax highlighter token classes */
+.tok_keyword
+{
+        color: var(--TOK_KEYWORD);
+}
+
+.tok_string
+{
+        color: var(--TOK_STRING);
+}
+
+.tok_number
+{
+        color: var(--TOK_NUMBER);
+}
+
+.tok_comment
+{
+        color: var(--TOK_COMMENT);
+}
+
+.tok_operator
+{
+        color: var(--TOK_OPERATOR);
+}
+
+.tok_function
+{
+        color: var(--TOK_FUNCTION);
+}
+
+
+
+
+/* Tall SQL output panel matching editor + button width */
+.output_panel
+{
+        flex: 1;
+        width: 100%;
+        min-height: 400px;
+        padding: 12px;
+        background-color: var(--SQL_BG);
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+        overflow: auto;
+}
+
+.output_grid
+{
+        width: 100%;
+        border-collapse: collapse;
+        font-family: var(--CODE_FONT);
+        font-size: var(--FONT_SIZE_CODE);
+        color: var(--SQL_TEXT);
+}
+
+.output_grid th,
+.output_grid td
+{
+        padding: 16px 24px;
+        text-align: left;
+        border-right: var(--BORDER_WIDTH) solid var(--SQL_GRID_LINE);
+        border-bottom: var(--BORDER_WIDTH) solid var(--SQL_GRID_LINE);
+        white-space: nowrap;
+}
+
+.output_grid th
+{
+        position: sticky;
+        top: 0;
+        background-color: var(--SQL_HEADER_BG);
+        color: var(--SQL_TEXT);
+        font-weight: 700;
+}
+
+.copy_button
+{
+        width: 100%;
+        padding: 14px 24px;
+        background-color: var(--PAGE_SURFACE);
+        color: var(--PAGE_TEXT);
+        font-family: var(--PAGE_FONT);
+        font-size: 14px;
+        font-weight: 700;
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+        cursor: pointer;
+}
+
+.copy_button:hover
+{
+        background-color: var(--PAGE_TEXT);
+        color: var(--PAGE_SURFACE);
+}
+
+
+
+
+/* Data tab layout: tall wide textbox + load button + full-width syntax output */
+.data_input_area
+{
+        flex: 1;
+        width: 100%;
+        min-height: 420px;
+        padding: 24px 28px;
+        background-color: var(--PAGE_SURFACE);
+        color: var(--PAGE_TEXT);
+        font-family: var(--CODE_FONT);
+        font-size: var(--FONT_SIZE_CODE);
+        line-height: var(--LINE_HEIGHT);
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+        outline: none;
+        resize: vertical;
+        white-space: pre;
+        overflow: auto;
+}
+
+.load_button
+{
+        width: 160px;
+        padding: 14px 24px;
+        background-color: var(--PAGE_SURFACE);
+        color: var(--PAGE_TEXT);
+        font-family: var(--PAGE_FONT);
+        font-size: 14px;
+        font-weight: 700;
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+        cursor: pointer;
+}
+
+.load_button:hover
+{
+        background-color: var(--PAGE_TEXT);
+        color: var(--PAGE_SURFACE);
+}
+
+.data_output_box
+{
+        width: 100%;
+        min-height: 140px;
+        max-height: 280px;
+        padding: 18px 24px;
+        background-color: var(--SQL_BG);
+        color: var(--SQL_TEXT);
+        font-family: var(--CODE_FONT);
+        font-size: var(--FONT_SIZE_CODE);
+        line-height: var(--LINE_HEIGHT);
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+        white-space: pre-wrap;
+        overflow: auto;
+}
+
+.status_ok
+{
+        color: var(--SQL_OK_TEXT);
+}
+
+.status_error
+{
+        color: var(--SQL_ERROR_TEXT);
+}
+
+
+
+
+/* Documentation tab toolbar, copy, and fake UI previews */
+.doc_toolbar
+{
+        display: flex;
+        align-items: center;
+        gap: 16px;
+}
+
+.doc_label
+{
+        font-weight: 700;
+}
+
+.doc_select
+{
+        min-width: 280px;
+        padding: 12px 16px;
+        background-color: var(--PAGE_SURFACE);
+        color: var(--PAGE_TEXT);
+        font-family: var(--PAGE_FONT);
+        font-size: 14px;
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+        outline: none;
+}
+
+.doc_content
+{
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        padding: 28px 32px;
+        background-color: var(--PAGE_SURFACE);
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+}
+
+.doc_heading
+{
+        font-size: 18px;
+        font-weight: 700;
+}
+
+.doc_steps
+{
+        padding-left: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        line-height: var(--LINE_HEIGHT);
+}
+
+.doc_note
+{
+        line-height: var(--LINE_HEIGHT);
+}
+
+.doc_preview_shell
+{
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 20px;
+        background-color: var(--PAGE_BG);
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+}
+
+.doc_fake_row
+{
+        display: flex;
+        gap: 16px;
+        align-items: stretch;
+}
+
+.doc_fake_box
+{
+        flex: 1;
+        padding: 16px 20px;
+        font-family: var(--CODE_FONT);
+        font-size: var(--FONT_SIZE_CODE);
+        line-height: var(--LINE_HEIGHT);
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+        white-space: pre-wrap;
+}
+
+.doc_fake_sql
+{
+        background-color: var(--SQL_BG);
+        color: var(--SQL_TEXT);
+}
+
+.doc_fake_paper
+{
+        background-color: var(--PAGE_SURFACE);
+        color: var(--PAGE_TEXT);
+}
+
+.doc_fake_btn
+{
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 14px 24px;
+        background-color: var(--PAGE_SURFACE);
+        color: var(--PAGE_TEXT);
+        font-weight: 700;
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+        user-select: none;
+}
+
+.doc_fake_load
+{
+        width: 160px;
+}
+
+.doc_fake_full
+{
+        width: 100%;
+}
+
+.doc_fake_grid_wrap
+{
+        padding: 8px;
+        background-color: var(--SQL_BG);
+        border: var(--BORDER_WIDTH) solid var(--BORDER_COLOR);
+}
+
+
+
+
+/* AI tab prompt box */
+.ai_intro
+{
+        line-height: var(--LINE_HEIGHT);
+}
+
+.ai_prompt_box
+{
+        resize: none;
+}
