@@ -19,6 +19,7 @@ const SQL_RUN_BTN_ID = "btn_run_sql";
 const SQL_OUTPUT_PANEL_ID = "sql_output_panel";
 const SQL_OUTPUT_TABLE_ID = "sql_output_table";
 const SQL_COPY_MD_BTN_ID = "btn_copy_markdown";
+const STORAGE_SQL_KEY = "sqlemu_sql_query_v1";
 
 const DB_REFRESH_BTN_ID = "btn_refresh_db";
 const DB_META_ID = "db_preview_meta";
@@ -36,6 +37,7 @@ const AI_PROMPT_BOX_ID = "ai_prompt_box";
 const AI_COPY_BTN_ID = "btn_copy_prompt";
 
 const PREVIEW_MAX_ROWS = 5;
+const DEFAULT_SQL_QUERY = "SELECT * FROM students;";
 
 const DEFAULT_DATA_PLACEHOLDER = [
         "@table students",
@@ -116,8 +118,19 @@ const I18N = {
                 {
                         return "loaded " + table_count + " table(s), " + row_count + " row(s)";
                 },
-                reset_summary: "reset to default dataset",
-                syntax_error_prefix: "syntax error:\n"
+                reset_summary: "reset to default dataset and starter SQL query",
+                syntax_error_prefix: "syntax error:\n",
+                err_lbl_hint: "hint",
+                hint_no_table: "Check the preview or import data tab to verify the @table name and click load.",
+                hint_no_column: "Check column spelling or qualify with table name / alias (e.g. students.student_id).",
+                hint_ambiguous_col: "Prefix the column with its table name or alias in SELECT, ON, or WHERE.",
+                hint_fk_fail: "Referenced parent row does not exist, or a child row blocks DELETE/UPDATE.",
+                hint_unique_fail: "Duplicate PRIMARY KEY or UNIQUE value detected.",
+                hint_notnull_fail: "A NOT NULL column received NULL or an empty value.",
+                hint_syntax: "Check commas, quotes, parentheses, and clause order (SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY).",
+                hint_data_header: "Each @table block needs a column header line using name:TYPE separated by |.",
+                hint_data_fk: "Ensure the referenced parent @table and column are defined earlier and contain matching values.",
+                hint_data_type: "Check INTEGER, TEXT, REAL, NUMERIC, or BLOB formatting (BLOB requires even-length hex bytes)."
         },
         "zh-Hant": {
                 page_title: "SQL 模擬器",
@@ -176,8 +189,19 @@ const I18N = {
                 {
                         return "已載入 " + table_count + " 個資料表、" + row_count + " 列資料";
                 },
-                reset_summary: "已重設為預設資料集",
-                syntax_error_prefix: "語法錯誤：\n"
+                reset_summary: "已重設為預設資料集與預設 SQL 查詢",
+                syntax_error_prefix: "語法錯誤：\n",
+                err_lbl_hint: "提示",
+                hint_no_table: "請到「預覽」或「匯入資料」確認 @table 名稱，並檢查是否已按「載入」。",
+                hint_no_column: "請檢查欄位拼字，或加上資料表／別名限定（例如 students.student_id）。",
+                hint_ambiguous_col: "在 SELECT、ON 或 WHERE 中，請為同名欄位加上資料表或別名前綴。",
+                hint_fk_fail: "參照的父資料列不存在，或子資料表仍有紀錄阻擋 DELETE／UPDATE。",
+                hint_unique_fail: "PRIMARY KEY 或 UNIQUE 欄位出現重複值。",
+                hint_notnull_fail: "NOT NULL 欄位收到 NULL 或空白值。",
+                hint_syntax: "請檢查逗號、引號、括號與子句順序（SELECT、FROM、WHERE、GROUP BY、HAVING、ORDER BY）。",
+                hint_data_header: "每個 @table 區塊都需要以 | 分隔的欄位定義列（格式：名稱:TYPE）。",
+                hint_data_fk: "請確認參照的父資料表與欄位已於上方定義，且存在對應鍵值。",
+                hint_data_type: "請檢查 INTEGER、TEXT、REAL、NUMERIC 或 BLOB 格式（BLOB 需為偶數位數十六進位）。"
         }
 };
 
@@ -195,6 +219,166 @@ let last_sql_rows = [["ready"]];
 let copy_reset_timer = null;
 let prompt_copy_reset_timer = null;
 let initial_output_panel_max_height = null;
+
+
+
+
+/* Extract the offending identifier/token from an error message when present */
+function extract_error_token(raw_msg)
+{
+        const msg = String(raw_msg || "");
+        const patterns = [
+                /no such column:\s*([A-Za-z0-9_."`]+)/i,
+                /no such table:\s*([A-Za-z0-9_."`]+)/i,
+                /ambiguous column name:\s*([A-Za-z0-9_."`]+)/i,
+                /near\s+["'`]([^"'`]+)["'`]/i,
+                /constraint failed:\s*([A-Za-z0-9_."`]+)/i
+        ];
+
+        for (let i = 0; i < patterns.length; i++)
+        {
+                const match = msg.match(patterns[i]);
+                if (match && match[1])
+                {
+                        return match[1];
+                }
+        }
+
+        return "";
+}
+
+
+
+
+/* Render an error message with its offending token highlighted in red */
+function highlight_error_message_html(raw_msg)
+{
+        const msg = String(raw_msg || "");
+        const token = extract_error_token(msg);
+
+        if (!token)
+        {
+                return escape_html(msg);
+        }
+
+        const idx = msg.lastIndexOf(token);
+        if (idx === -1)
+        {
+                return escape_html(msg);
+        }
+
+        const before = msg.slice(0, idx);
+        const after = msg.slice(idx + token.length);
+
+        return escape_html(before) + '<span class="err_bad_token">' + escape_html(token) + "</span>" + escape_html(after);
+}
+
+
+
+
+/* Build a Rust-style SQLite error diagnostic (no line/code fields) */
+function format_verbose_sql_error(raw_sql, err)
+{
+        const dict = t();
+        const raw_msg = err && err.message ? String(err.message) : String(err);
+        const lower = raw_msg.toLowerCase();
+        const compact_query = String(raw_sql || "").trim().replace(/\s+/g, " ");
+        const hints = [];
+
+        if (lower.indexOf("no such table") !== -1)
+        {
+                hints.push(dict.hint_no_table);
+        }
+        else if (lower.indexOf("no such column") !== -1)
+        {
+                hints.push(dict.hint_no_column);
+        }
+        else if (lower.indexOf("ambiguous column name") !== -1)
+        {
+                hints.push(dict.hint_ambiguous_col);
+        }
+        else if (lower.indexOf("foreign key constraint failed") !== -1)
+        {
+                hints.push(dict.hint_fk_fail);
+        }
+        else if (lower.indexOf("unique constraint failed") !== -1 || lower.indexOf("primary key") !== -1)
+        {
+                hints.push(dict.hint_unique_fail);
+        }
+        else if (lower.indexOf("not null constraint failed") !== -1)
+        {
+                hints.push(dict.hint_notnull_fail);
+        }
+        else if (lower.indexOf("near \"") !== -1 || lower.indexOf("syntax error") !== -1 || lower.indexOf("incomplete input") !== -1)
+        {
+                hints.push(dict.hint_syntax);
+        }
+
+        return {
+                message: raw_msg,
+                snippet: compact_query ? compact_query.slice(0, 180) : "",
+                hint: hints.join(" ")
+        };
+}
+
+
+
+
+/* Build a Rust-style import-data error diagnostic (no line/code fields) */
+function format_verbose_data_error(raw_data, err)
+{
+        const dict = t();
+        const raw_msg = err && err.message ? String(err.message) : String(err);
+        const lower = raw_msg.toLowerCase();
+        let hint = "";
+
+        if (lower.indexOf("foreign key") !== -1 || lower.indexOf("fk") !== -1)
+        {
+                hint = dict.hint_data_fk;
+        }
+        else if (lower.indexOf("blob") !== -1 || lower.indexOf("type") !== -1 || lower.indexOf("integer") !== -1 || lower.indexOf("real") !== -1)
+        {
+                hint = dict.hint_data_type;
+        }
+        else if (lower.indexOf("column") !== -1 || lower.indexOf("header") !== -1 || lower.indexOf("@table") !== -1)
+        {
+                hint = dict.hint_data_header;
+        }
+
+        return {
+                message: raw_msg,
+                snippet: err && err.table ? "@table " + String(err.table) : "",
+                hint: hint
+        };
+}
+
+
+
+
+/* Render a Rust-style error object with red error token, highlighted offending token, and faded italic hint */
+function render_rust_error_html(err_obj)
+{
+        const dict = t();
+        const label = dict.error_col || "error";
+        const sep = current_lang === "zh-Hant" ? "：" : ": ";
+        const parts = [
+                '<span class="err_title"><span class="err_token">' + escape_html(label) + '</span>' + escape_html(sep) + highlight_error_message_html(err_obj.message) + "</span>"
+        ];
+
+        if (err_obj.snippet)
+        {
+                parts.push('<span class="err_pipe">  |</span>');
+                parts.push('<span class="err_pipe">  | </span><span class="err_body">' + escape_html(err_obj.snippet) + "</span>");
+        }
+
+        if (err_obj.hint)
+        {
+                parts.push('<span class="err_pipe">  |</span>');
+                parts.push('<span class="err_hint">  = ' + escape_html(dict.err_lbl_hint) + ": " + escape_html(err_obj.hint) + "</span>");
+        }
+
+        return parts.join("\n");
+}
 
 
 
@@ -383,8 +567,8 @@ async function refresh_database_preview()
         }
         catch (err)
         {
-                const msg = err && err.message ? err.message : String(err);
-                container.innerHTML = '<div class="output_panel"><table class="output_grid"><tbody><tr><td class="status_error">' + escape_html(msg) + "</td></tr></tbody></table></div>";
+                const err_obj = format_verbose_sql_error("", err);
+                container.innerHTML = '<div class="output_panel"><table class="output_grid"><tbody><tr><td class="status_error">' + render_rust_error_html(err_obj) + "</td></tr></tbody></table></div>";
         }
 }
 
@@ -410,6 +594,45 @@ function sync_data_editor()
         default_layer.scrollTop = data_input.scrollTop;
         default_layer.scrollLeft = data_input.scrollLeft;
         default_layer.style.visibility = data_input.value.trim() === "" ? "visible" : "hidden";
+}
+
+
+
+
+/* Read saved SQL query draft from localStorage if available */
+function read_saved_sql_query()
+{
+        try
+        {
+                return localStorage.getItem(STORAGE_SQL_KEY);
+        }
+        catch (_)
+        {
+                return null;
+        }
+}
+
+
+
+
+/* Persist or clear SQL query draft in localStorage */
+function write_saved_sql_query(value)
+{
+        try
+        {
+                if (value.trim() === "")
+                {
+                        localStorage.removeItem(STORAGE_SQL_KEY);
+                }
+                else
+                {
+                        localStorage.setItem(STORAGE_SQL_KEY, value);
+                }
+        }
+        catch (_)
+        {
+                /* Ignore storage quota/privacy errors */
+        }
 }
 
 
@@ -594,7 +817,14 @@ function apply_language_ui()
                 }
                 else if (last_output_mode === "data_error")
                 {
-                        data_output.textContent = dict.syntax_error_prefix + last_error_message;
+                        if (last_error_message && typeof last_error_message === "object")
+                        {
+                                data_output.innerHTML = render_rust_error_html(last_error_message);
+                        }
+                        else
+                        {
+                                data_output.textContent = dict.syntax_error_prefix + last_error_message;
+                        }
                 }
         }
 
@@ -1054,6 +1284,11 @@ function render_sql_output(columns, rows, is_error, mode_override)
                 {
                         if (is_error)
                         {
+                                if (val && typeof val === "object" && typeof val.message === "string")
+                                {
+                                        return '<td class="status_error">' + render_rust_error_html(val) + "</td>";
+                                }
+
                                 const text = val === null || val === undefined ? "NULL" : String(val);
                                 return '<td class="status_error">' + escape_html(text) + "</td>";
                         }
@@ -1115,10 +1350,10 @@ async function handle_run_sql()
         }
         catch (err)
         {
-                const msg = err && err.message ? err.message : String(err);
+                const err_obj = format_verbose_sql_error(sql_input.value, err);
                 last_output_mode = "sql_error";
-                last_error_message = msg;
-                render_sql_output([dict.error_col], [[msg]], true, "sql_error");
+                last_error_message = err_obj;
+                render_sql_output([dict.error_col], [[err_obj]], true, "sql_error");
         }
 }
 
@@ -1162,21 +1397,22 @@ async function handle_load_data()
         }
         catch (err)
         {
-                const msg = err && err.message ? err.message : String(err);
+                const err_obj = format_verbose_data_error(data_input.value, err);
                 last_output_mode = "data_error";
-                last_error_message = msg;
+                last_error_message = err_obj;
                 data_output.classList.add("status_error");
-                data_output.textContent = dict.syntax_error_prefix + msg;
+                data_output.innerHTML = render_rust_error_html(err_obj);
         }
 }
 
 
 
 
-/* Reset custom data input, saved draft, and SQLite DB back to DEFAULT_CUSTOM_DATA */
+/* Reset custom data input, saved draft, SQL input, and SQLite DB back to defaults */
 async function handle_reset_data()
 {
         const data_input = document.getElementById(DATA_INPUT_ID);
+        const sql_input = document.getElementById(SQL_INPUT_ID);
         const data_output = document.getElementById(DATA_OUTPUT_BOX_ID);
         const dict = t();
 
@@ -1188,6 +1424,14 @@ async function handle_reset_data()
         write_saved_custom_data("");
         data_input.value = "";
         sync_data_editor();
+
+        if (sql_input)
+        {
+                sql_input.value = DEFAULT_SQL_QUERY;
+                write_saved_sql_query(DEFAULT_SQL_QUERY);
+                auto_capitalize_sql_keywords(sql_input);
+                sync_sql_editor();
+        }
 
         data_output.classList.remove("status_ok", "status_error");
 
@@ -1209,11 +1453,11 @@ async function handle_reset_data()
         }
         catch (err)
         {
-                const msg = err && err.message ? err.message : String(err);
+                const err_obj = format_verbose_data_error(data_input.value, err);
                 last_output_mode = "data_error";
-                last_error_message = msg;
+                last_error_message = err_obj;
                 data_output.classList.add("status_error");
-                data_output.textContent = dict.syntax_error_prefix + msg;
+                data_output.innerHTML = render_rust_error_html(err_obj);
         }
 }
 
@@ -1339,9 +1583,13 @@ async function init_page_logic()
 
         if (sql_input)
         {
+                const saved_sql = read_saved_sql_query();
+                sql_input.value = saved_sql !== null ? saved_sql : DEFAULT_SQL_QUERY;
+
                 sql_input.addEventListener("input", function ()
                 {
                         auto_capitalize_sql_keywords(sql_input);
+                        write_saved_sql_query(sql_input.value);
                         sync_sql_editor();
                 });
 
@@ -1359,6 +1607,7 @@ async function init_page_logic()
                         sql_input.parentElement.addEventListener("scroll", sync_gutter_scroll);
                 }
 
+                auto_capitalize_sql_keywords(sql_input);
                 sync_sql_editor();
         }
 

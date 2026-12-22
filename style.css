@@ -15,6 +15,7 @@
         --SQL_GRID_LINE: #434952;
         --SQL_HEADER_BG: #353a42;
         --SQL_ERROR_TEXT: #f28b82;
+        --SQL_ERROR_TOKEN: #ff5f56;
         --SQL_OK_TEXT: #c3dc9b;
 
         /* Datatype colors tuned for dark SQLite grid readability */
@@ -364,6 +365,51 @@ body
         white-space: nowrap;
 }
 
+.output_grid td.status_error
+{
+        white-space: pre-wrap;
+        line-height: var(--LINE_HEIGHT);
+        max-width: 960px;
+}
+
+.err_title
+{
+        color: var(--SQL_TEXT);
+        font-weight: 400;
+}
+
+.err_token
+{
+        color: var(--SQL_ERROR_TOKEN);
+        font-weight: 700;
+}
+
+.err_bad_token
+{
+        color: var(--SQL_ERROR_TOKEN);
+        font-weight: 700;
+        text-decoration: underline;
+        text-decoration-color: var(--SQL_ERROR_TOKEN);
+}
+
+.err_pipe
+{
+        color: var(--SQL_GUTTER_TEXT);
+        user-select: none;
+}
+
+.err_body
+{
+        color: var(--SQL_TEXT);
+}
+
+.err_hint
+{
+        color: var(--SQL_GUTTER_TEXT);
+        font-style: italic;
+        opacity: 0.72;
+}
+
 .output_grid th
 {
         position: sticky;
@@ -594,6 +640,11 @@ body
 .status_error
 {
         color: var(--SQL_ERROR_TEXT);
+}
+
+.data_output_box.status_error
+{
+        color: var(--SQL_TEXT);
 }
 
 
@@ -851,6 +902,11 @@ body
         {
                 padding: 10px 12px;
                 font-size: 13px;
+        }
+
+        .output_grid td.status_error
+        {
+                max-width: 100%;
         }
 
         .db_toolbar,
