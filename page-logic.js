@@ -38,6 +38,15 @@ const AI_COPY_BTN_ID = "btn_copy_prompt";
 
 const PREVIEW_MAX_ROWS = 5;
 const DEFAULT_SQL_QUERY = "SELECT * FROM students;";
+const SQL_INDENT_UNIT = "    ";
+const SQL_AUTO_CLOSE_PAIRS = {
+        "(": ")",
+        "[": "]",
+        "{": "}",
+        "'": "'",
+        '"': '"',
+        "`": "`"
+};
 
 const DEFAULT_DATA_PLACEHOLDER = [
         "@table students",
@@ -1038,6 +1047,223 @@ function auto_capitalize_sql_keywords(sql_input)
 
 
 
+/* Insert 4-space indent or unindent selected lines by up to 4 spaces */
+function handle_sql_tab_indent(sql_input, shift_key)
+{
+        const val = sql_input.value;
+        const start = sql_input.selectionStart;
+        const end = sql_input.selectionEnd;
+
+        if (!shift_key && start === end)
+        {
+                sql_input.value = val.slice(0, start) + SQL_INDENT_UNIT + val.slice(end);
+                const next_pos = start + SQL_INDENT_UNIT.length;
+                sql_input.setSelectionRange(next_pos, next_pos);
+                return;
+        }
+
+        const line_start = val.lastIndexOf("\n", start - 1) + 1;
+        const line_end_idx = val.indexOf("\n", end);
+        const block_end = line_end_idx === -1 ? val.length : line_end_idx;
+        const block = val.slice(line_start, block_end);
+        const lines = block.split("\n");
+
+        let first_delta = 0;
+        let total_delta = 0;
+
+        const updated_lines = lines.map(function (line, idx)
+        {
+                if (!shift_key)
+                {
+                        if (idx === 0)
+                        {
+                                first_delta = SQL_INDENT_UNIT.length;
+                        }
+                        total_delta += SQL_INDENT_UNIT.length;
+                        return SQL_INDENT_UNIT + line;
+                }
+
+                let removed = 0;
+                if (line.startsWith(SQL_INDENT_UNIT))
+                {
+                        removed = SQL_INDENT_UNIT.length;
+                }
+                else
+                {
+                        const match = line.match(/^ {1,3}/);
+                        removed = match ? match[0].length : 0;
+                }
+
+                if (idx === 0)
+                {
+                        first_delta = -removed;
+                }
+                total_delta -= removed;
+                return line.slice(removed);
+        });
+
+        sql_input.value = val.slice(0, line_start) + updated_lines.join("\n") + val.slice(block_end);
+
+        const next_start = Math.max(line_start, start + first_delta);
+        const next_end = Math.max(next_start, end + total_delta);
+        sql_input.setSelectionRange(next_start, next_end);
+}
+
+
+
+
+/* Preserve line indentation on Enter and expand empty bracket pairs */
+function handle_sql_newline_indent(sql_input)
+{
+        const val = sql_input.value;
+        const start = sql_input.selectionStart;
+        const end = sql_input.selectionEnd;
+
+        const line_start = val.lastIndexOf("\n", start - 1) + 1;
+        const line_before = val.slice(line_start, start);
+        const indent_match = line_before.match(/^[ \t]*/);
+        const base_indent = indent_match ? indent_match[0] : "";
+
+        const prev_char = start > 0 ? val.charAt(start - 1) : "";
+        const next_char = val.charAt(end);
+        const opens_block = prev_char === "(" || prev_char === "[" || prev_char === "{";
+        const closes_pair = (prev_char === "(" && next_char === ")") ||
+                (prev_char === "[" && next_char === "]") ||
+                (prev_char === "{" && next_char === "}");
+
+        if (opens_block && closes_pair)
+        {
+                const inner_indent = base_indent + SQL_INDENT_UNIT;
+                const insertion = "\n" + inner_indent + "\n" + base_indent;
+                sql_input.value = val.slice(0, start) + insertion + val.slice(end);
+                const caret_pos = start + 1 + inner_indent.length;
+                sql_input.setSelectionRange(caret_pos, caret_pos);
+                return;
+        }
+
+        const next_indent = opens_block ? base_indent + SQL_INDENT_UNIT : base_indent;
+        const insertion = "\n" + next_indent;
+        sql_input.value = val.slice(0, start) + insertion + val.slice(end);
+        const caret_pos = start + insertion.length;
+        sql_input.setSelectionRange(caret_pos, caret_pos);
+}
+
+
+
+
+/* Autoclose brackets/quotes, skip over matching closers, or smart-backspace indents/pairs */
+function handle_sql_autoclose_keydown(sql_input, event)
+{
+        if (event.ctrlKey || event.metaKey || event.altKey)
+        {
+                return false;
+        }
+
+        const val = sql_input.value;
+        const start = sql_input.selectionStart;
+        const end = sql_input.selectionEnd;
+
+        if (event.key === "Enter")
+        {
+                event.preventDefault();
+                handle_sql_newline_indent(sql_input);
+                return true;
+        }
+
+        if (event.key === "Backspace" && start === end && start > 0)
+        {
+                const prev = val.charAt(start - 1);
+                const next = val.charAt(start);
+                if (SQL_AUTO_CLOSE_PAIRS[prev] === next)
+                {
+                        event.preventDefault();
+                        sql_input.value = val.slice(0, start - 1) + val.slice(start + 1);
+                        sql_input.setSelectionRange(start - 1, start - 1);
+                        return true;
+                }
+
+                const line_start = val.lastIndexOf("\n", start - 1) + 1;
+                const before_caret = val.slice(line_start, start);
+                if (before_caret.length > 0 && /^[ \t]+$/.test(before_caret))
+                {
+                        let remove_len = 1;
+                        if (before_caret.endsWith("\t"))
+                        {
+                                remove_len = 1;
+                        }
+                        else
+                        {
+                                const trailing_spaces = before_caret.match(/ +$/);
+                                if (trailing_spaces)
+                                {
+                                        const count = trailing_spaces[0].length;
+                                        const rem = count % SQL_INDENT_UNIT.length;
+                                        remove_len = rem === 0 ? SQL_INDENT_UNIT.length : rem;
+                                }
+                        }
+
+                        event.preventDefault();
+                        const next_pos = start - remove_len;
+                        sql_input.value = val.slice(0, next_pos) + val.slice(start);
+                        sql_input.setSelectionRange(next_pos, next_pos);
+                        return true;
+                }
+
+                return false;
+        }
+
+        if (event.key.length !== 1)
+        {
+                return false;
+        }
+
+        const key = event.key;
+        const closing_chars = Object.values(SQL_AUTO_CLOSE_PAIRS);
+
+        /* Skip over an existing matching closing delimiter when typing it */
+        if (start === end && closing_chars.indexOf(key) !== -1 && val.charAt(start) === key)
+        {
+                const prev = val.charAt(start - 1);
+                const is_quote_pair = (key === "'" || key === '"' || key === "`") && SQL_AUTO_CLOSE_PAIRS[prev] === key;
+                if (key === ")" || key === "]" || key === "}" || is_quote_pair)
+                {
+                        event.preventDefault();
+                        sql_input.setSelectionRange(start + 1, start + 1);
+                        return true;
+                }
+        }
+
+        const closer = SQL_AUTO_CLOSE_PAIRS[key];
+        if (!closer)
+        {
+                return false;
+        }
+
+        /* Avoid doubling quotes right after an identifier character */
+        if ((key === "'" || key === '"' || key === "`") && start > 0 && /[A-Za-z0-9_]$/.test(val.charAt(start - 1)))
+        {
+                return false;
+        }
+
+        event.preventDefault();
+        const selected = val.slice(start, end);
+        sql_input.value = val.slice(0, start) + key + selected + closer + val.slice(end);
+
+        if (start === end)
+        {
+                sql_input.setSelectionRange(start + 1, start + 1);
+        }
+        else
+        {
+                sql_input.setSelectionRange(start + 1, end + 1);
+        }
+
+        return true;
+}
+
+
+
+
 /* Refresh line number gutter, highlight overlay, and textarea scroll size */
 function sync_sql_editor()
 {
@@ -1629,6 +1855,24 @@ async function init_page_logic()
                         {
                                 event.preventDefault();
                                 handle_run_sql();
+                                return;
+                        }
+
+                        if (event.key === "Tab")
+                        {
+                                event.preventDefault();
+                                handle_sql_tab_indent(sql_input, event.shiftKey);
+                                auto_capitalize_sql_keywords(sql_input);
+                                write_saved_sql_query(sql_input.value);
+                                sync_sql_editor();
+                                return;
+                        }
+
+                        if (handle_sql_autoclose_keydown(sql_input, event))
+                        {
+                                auto_capitalize_sql_keywords(sql_input);
+                                write_saved_sql_query(sql_input.value);
+                                sync_sql_editor();
                         }
                 });
 
